@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "structured-acronym-boundaries-001",
+  "category": "mixed",
+  "input": {
+    "HTTPAuthorizationHeader": "DEMO_OPAQUE_A",
+    "HTTPPrivateKeyPem": "DEMO_OPAQUE_B",
+    "APIAccessTokenValue": "DEMO_OPAQUE_C",
+    "tokenCount": 3
+  },
+  "expected": {
+    "HTTPAuthorizationHeader": "[REDACTED]",
+    "HTTPPrivateKeyPem": "[REDACTED]",
+    "APIAccessTokenValue": "[REDACTED]",
+    "tokenCount": 3
+  },
+  "targets": [
+    { "id": "http-authorization-header", "kind": "field", "path": ["HTTPAuthorizationHeader"] },
+    { "id": "http-private-key-pem", "kind": "field", "path": ["HTTPPrivateKeyPem"] },
+    { "id": "api-access-token-value", "kind": "field", "path": ["APIAccessTokenValue"] }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "access-token-nested-log-001",
+  "category": "access-token",
+  "input": {
+    "jobs": [
+      { "log": "step 1 accessTokenValue=DEMO_STEP_ONE done", "status": "ok" },
+      { "log": "step 2 tokenCount=2", "status": "ok" }
+    ],
+    "count": 2
+  },
+  "expected": {
+    "jobs": [
+      { "log": "step 1 accessTokenValue=[REDACTED] done", "status": "ok" },
+      { "log": "step 2 tokenCount=2", "status": "ok" }
+    ],
+    "count": 2
+  },
+  "targets": [
+    { "id": "access-token-in-log", "kind": "span", "path": ["jobs", 0, "log"], "start": 24, "end": 37 }
+  ]
+}

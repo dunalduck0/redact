@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "mixed-root-array-001",
+  "category": "mixed",
+  "input": [
+    "Bearer DEMO_ARRAY_TOKEN",
+    "tokenCount=1",
+    { "accessTokenValue": "DEMO_ARRAY_FIELD", "label": "DEMO_LABEL" }
+  ],
+  "expected": [
+    "Bearer [REDACTED]",
+    "tokenCount=1",
+    { "accessTokenValue": "[REDACTED]", "label": "DEMO_LABEL" }
+  ],
+  "targets": [
+    { "id": "bearer-credential", "kind": "span", "path": [0], "start": 7, "end": 23 },
+    { "id": "access-token-value", "kind": "field", "path": [2, "accessTokenValue"] }
+  ]
+}

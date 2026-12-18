@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "structured-acronym-boundaries-clean-001",
+  "category": "clean",
+  "input": { "tokenCount": 3 },
+  "expected": { "tokenCount": 3 },
+  "targets": []
+}

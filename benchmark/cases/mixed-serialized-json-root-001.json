@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "mixed-serialized-json-root-001",
+  "category": "mixed",
+  "input": "{\"accessTokenValue\":\"DEMO_SERIAL\",\"privateKeyPem\":\"-----BEGIN PRIVATE KEY-----\\nDEMO_PEM\\n-----END PRIVATE KEY-----\",\"tokenCount\":2}",
+  "expected": "{\"accessTokenValue\":\"[REDACTED]\",\"privateKeyPem\":\"[REDACTED]\",\"tokenCount\":2}",
+  "targets": [
+    { "id": "access-token-value", "kind": "span", "path": [], "start": 21, "end": 32 },
+    { "id": "private-key-block", "kind": "span", "path": [], "start": 51, "end": 115 }
+  ]
+}

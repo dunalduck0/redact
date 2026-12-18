@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "mixed-quoted-assignments-001",
+  "category": "mixed",
+  "input": "config accessTokenValue=\"DEMO_DOUBLE\" authorizationHeader='Bearer DEMO_SINGLE' tokenCount=\"2\"",
+  "expected": "config accessTokenValue=\"[REDACTED]\" authorizationHeader='Bearer [REDACTED]' tokenCount=\"2\"",
+  "targets": [
+    { "id": "access-token-double-quoted", "kind": "span", "path": [], "start": 25, "end": 36 },
+    { "id": "authorization-single-quoted", "kind": "span", "path": [], "start": 66, "end": 77 }
+  ]
+}

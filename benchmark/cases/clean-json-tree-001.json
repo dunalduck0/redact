@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "clean-json-tree-001",
+  "category": "clean",
+  "input": {
+    "entries": [
+      { "label": "DEMO_FIRST", "tokenCount": 2, "enabled": true, "note": null },
+      { "label": "DEMO_SECOND", "keys": ["DEMO_A", "DEMO_B"] }
+    ],
+    "summary": "DEMO_SUMMARY with no credentials"
+  },
+  "expected": {
+    "entries": [
+      { "label": "DEMO_FIRST", "tokenCount": 2, "enabled": true, "note": null },
+      { "label": "DEMO_SECOND", "keys": ["DEMO_A", "DEMO_B"] }
+    ],
+    "summary": "DEMO_SUMMARY with no credentials"
+  },
+  "targets": []
+}
