@@ -1,0 +1,18 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "a02-field",
+    "category": "access-token",
+    "input": { "accessTokenValue": "DEMO_TOKEN", "tokenCount": 2 },
+    "expected": { "accessTokenValue": "[REDACTED]", "tokenCount": 2 },
+    "targets": [{ "id": "token", "kind": "field", "path": ["accessTokenValue"] }]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "a02-clean",
+    "category": "clean",
+    "input": { "label": "DEMO_LABEL" },
+    "expected": { "label": "[REDACTED]" },
+    "targets": []
+  }
+]

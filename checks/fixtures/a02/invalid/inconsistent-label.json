@@ -1,0 +1,21 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "a02-field",
+    "category": "access-token",
+    "input": { "accessTokenValue": "DEMO_TOKEN", "tokenCount": 2 },
+    "expected": { "accessTokenValue": "[REDACTED]", "tokenCount": 2 },
+    "targets": [{ "id": "token", "kind": "field", "path": ["accessTokenValue"] }]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "a02-span",
+    "category": "access-token",
+    "input": "accessTokenValue=DEMO_ONE; accessTokenValue=DEMO_TWO; tokenCount=2",
+    "expected": "accessTokenValue=[REDACTED]; accessTokenValue=[REDACTED]; tokenCount=2",
+    "targets": [
+      { "id": "access-token-1", "kind": "span", "path": [], "start": 17, "end": 24 },
+      { "id": "access-token-2", "kind": "span", "path": [], "start": 44, "end": 52 }
+    ]
+  }
+]

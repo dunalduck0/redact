@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "fixture-clean",
+  "category": "clean",
+  "input": "label=DEMO_LABEL; tokenCount=2",
+  "expected": "label=DEMO_LABEL; tokenCount=2",
+  "targets": []
+}

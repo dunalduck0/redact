@@ -1,0 +1,21 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "a02-clean",
+    "category": "clean",
+    "input": "DEMO_TEXT",
+    "expected": "DEMO_TEXT",
+    "targets": []
+  },
+  {
+    "schemaVersion": 1,
+    "id": "a02-overlap",
+    "category": "access-token",
+    "input": "accessTokenValue=DEMO_ONE",
+    "expected": "accessTokenValue=[REDACTED]",
+    "targets": [
+      { "id": "a", "kind": "span", "path": [], "start": 17, "end": 22 },
+      { "id": "b", "kind": "span", "path": [], "start": 20, "end": 25 }
+    ]
+  }
+]

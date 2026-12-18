@@ -1,0 +1,46 @@
+{
+  "reportVersion": 1,
+  "counts": {
+    "cases": 3,
+    "targets": 5,
+    "targetCoverage": { "numerator": 5, "denominator": 5 },
+    "falsePositive": { "numerator": 0, "denominator": 3 },
+    "falsePositiveClean": { "numerator": 0, "denominator": 1 },
+    "falsePositivePositive": { "numerator": 0, "denominator": 2 },
+    "exactOutput": { "numerator": 3, "denominator": 3 },
+    "idempotency": { "numerator": 3, "denominator": 3 }
+  },
+  "cases": [
+    {
+      "id": "demo-clean",
+      "category": "clean",
+      "targets": [],
+      "falsePositive": false,
+      "exact": true,
+      "idempotent": true
+    },
+    {
+      "id": "demo-fields",
+      "category": "mixed",
+      "targets": [
+        { "id": "authorization-header", "covered": true },
+        { "id": "private-key-pem", "covered": true },
+        { "id": "access-token-value", "covered": true }
+      ],
+      "falsePositive": false,
+      "exact": true,
+      "idempotent": true
+    },
+    {
+      "id": "demo-two-spans",
+      "category": "access-token",
+      "targets": [
+        { "id": "access-token-1", "covered": true },
+        { "id": "access-token-2", "covered": true }
+      ],
+      "falsePositive": false,
+      "exact": true,
+      "idempotent": true
+    }
+  ]
+}
