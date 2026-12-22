@@ -66,6 +66,12 @@ const TEXT_CASES: readonly (readonly [string, string, string])[] = [
   ['whole GitHub tokens beside punctuation', '(ghp_DEMODEMODEMODEMO), github_pat_DEMO_DEMO_DEMO_DEMO_!', '([REDACTED]), [REDACTED]!'],
   ['arbitrary Bearer case, whitespace, alphabet and padding', 'bEaReR\n\tDEMO_A.~/+-==; BEARER  DEMO_NEXT', 'bEaReR\n\t[REDACTED]; BEARER  [REDACTED]'],
   ['lowercase Bearer payload at minimum length', 'Bearer demodemo', 'Bearer [REDACTED]'],
+  ['short dotted Bearer after a prefix', 'failed: Bearer DEMO.ab; bEaReR\tdem.ode', 'failed: Bearer [REDACTED]; bEaReR\t[REDACTED]'],
+  ['hyphenated names and metadata', 'session-token=DEMO_A; DB-password: DEMO_B&app-secret=DEMO_C; app-secret-length=6', 'session-token=[REDACTED]; DB-password: [REDACTED]&app-secret=[REDACTED]; app-secret-length=6'],
+  ['parenthesized passwords preserve neighbors', 'password=(DEMO_VALUE); password=DEMO_A(DEMO_B)&ok=1', 'password=[REDACTED]; password=[REDACTED]&ok=1'],
+  ['nested parentheses and surrounding prose', 'failed (db-password=DEMO_A((DEMO_B))DEMO_C). password=(DEMO_D)!', 'failed (db-password=[REDACTED]). password=[REDACTED]!'],
+  ['unclosed password group stops at the separator', 'password=DEMO_A(DEMO_B; token=DEMO_C', 'password=[REDACTED]; token=[REDACTED]'],
+  ['scheme assignment keeps the whole password private', 'Bearer password=(DEMO_A)DEMO_B, ok=1', 'Bearer password=[REDACTED], ok=1'],
   ['mixed-case scheme in assignments', `token=bEaReR\tDEMO_A; "authorization":"BEARER DEMO_B"`, `token=bEaReR\t[REDACTED]; "authorization":"BEARER [REDACTED]"`],
   ['assignment is not a padded scheme token', 'Bearer password=DEMO_P', 'Bearer password=[REDACTED]'],
   ['compound assignment versus padded Bearer', 'Bearer session_token= DEMO_A; Bearer DEMO_TOKEN=; ok=1', 'Bearer session_token= [REDACTED]; Bearer [REDACTED]; ok=1'],
@@ -107,6 +113,8 @@ const TEXT_CASES: readonly (readonly [string, string, string])[] = [
 const NEAR_MISSES: readonly string[] = [
   'tokenCount=2; accessTokenCount=4; privateKeyPemLength=3; authorizationHeaderCount=1',
   'the Bearer of good news; Basic plan; Bearer short1',
+  'Basic DEMO.ab; Bearer DEMO_A.; Bearer .DEMO_A; Bearer DEMO_AA; Bearer dem.oo',
+  'session-token-count=2; db-password-status=DEMO_OK; app-secret-label=DEMO_KEEP',
   'keyPrivate=DEMO_SWAPPED tokenAccess=DEMO_SWAPPED privateKeys=2',
   '-----BEGIN DEMO BLOCK-----\nDEMO_BODY\n-----END OTHER BLOCK-----',
   '-----BEGIN demo-----\nDEMO_BODY\n-----END demo-----',
@@ -135,6 +143,10 @@ describe('C-01 redactText', () => {
 });
 
 describe('C-01 redactText options', () => {
+  test('literal overlaps do not split a parenthesized assignment', () => {
+    assert.equal(redactText('password=DEMO_A(DEMO_B); ok=1', { exactSecrets: ['DEMO_B'] }), `password=${MASK}; ok=1`);
+  });
+
   test('only the validated snapshot of each literal is used', () => {
     let reads = 0;
     const exactSecrets = ['DEMO_A'];
@@ -276,6 +288,21 @@ describe('C-01 redactJSON', () => {
     }, {
       pgpassword: MASK, SESSION_TOKEN: MASK, db_password: MASK, service_api_secret: MASK,
       otherpgpassword: 'DEMO_KEEP', session_token_count: 2, db_password_status: 'DEMO_OK', app_secret_length: 6,
+    });
+  });
+
+  test('hyphenated suffixes and exact host cookie names mask whole fields only', () => {
+    const clean = {
+      'session-token-count': 3, 'db-password-hint': 'DEMO_KEEP', 'app-secret-status': 'DEMO_OK',
+      '__Host-demo_theme': 'DEMO_KEEP', '__Host-Demo_session': 'DEMO_KEEP', '__Host-demo_signin_label': 'DEMO_KEEP',
+      'other__Host-demo_session': 'DEMO_KEEP', '__host-demo_signin': 'DEMO_KEEP',
+    };
+    checkRedaction(redactJSON, {
+      ...clean, 'session-token': 'DEMO_A', 'DB-PASSWORD': ['DEMO_B'], 'app-secret': null,
+      '__Host-demo_session': 'DEMO_C', '__Host-sample_signin': { value: 'DEMO_D' },
+    }, {
+      ...clean, 'session-token': MASK, 'DB-PASSWORD': MASK, 'app-secret': MASK,
+      '__Host-demo_session': MASK, '__Host-sample_signin': MASK,
     });
   });
 

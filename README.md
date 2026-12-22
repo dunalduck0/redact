@@ -1,13 +1,13 @@
-# redact v0.2.0
+# redact v0.2.1
 
 A synchronous, [MIT-licensed](LICENSE) library for masking recognizable credentials in text or decoded JSON. No runtime dependencies, I/O, or benchmark files are required. Use Node.js 22.18+ on 22.x or 24+ (not 23.x).
 
 ## Install the release asset
 
-Once the v0.2.0 asset is published, use its **versioned tarball URL**, not the registry package named `redact`, a moving branch, or GitHub's source archive. The tarball contains compiled ESM JavaScript and TypeScript declarations, with no install scripts. The package is private to prevent registry publication.
+Once the v0.2.1 asset is published, use its **versioned tarball URL**, not the registry package named `redact`, a moving branch, or GitHub's source archive. The tarball contains compiled ESM JavaScript and TypeScript declarations, with no install scripts. The package is private to prevent registry publication.
 
 ```sh
-npm install --ignore-scripts --save-exact https://github.com/dunalduck0/redact/releases/download/v0.2.0/redact-0.2.0.tgz
+npm install --ignore-scripts --save-exact https://github.com/dunalduck0/redact/releases/download/v0.2.1/redact-0.2.1.tgz
 node -p "require('./package-lock.json').packages['node_modules/redact'].integrity"
 ```
 
@@ -44,10 +44,12 @@ Both APIs accept `exactSecrets`: case-sensitive literal strings of at least four
 
 `redactJSON` returns a new JSON tree. It masks sensitive fields whole and treats strings as text, including serialized JSON. It does not parse strings or support cycles or non-JSON objects.
 
-Detection is heuristic, not a guarantee of safe disclosure. For example, short standalone Bearer credentials and some numeric codes are left visible, while public PEM blocks and some unrelated codes or cookies are masked. Literals do not automatically match encoded or escaped variants.
+Version 0.2.1 also masks seven-character Bearer tokens with an internal dot, names ending in `-token`, `-password` or `-secret`, parentheses inside unquoted passwords, and decoded `__Host-<lowercase>_session` and `__Host-<lowercase>_signin` fields.
+
+Detection is heuristic, not a guarantee of safe disclosure. Other short standalone Bearer credentials and some numeric codes are left visible, while public PEM blocks and some unrelated codes or cookies are masked. Quote passwords containing whitespace or field separators. Literals do not automatically match encoded or escaped variants.
 
 ## From a checkout
 
-Import `./redact.ts` directly from local ESM source without a build. To build and verify `redact-0.2.0.tgz` locally, run `npm ci --prefix checks --ignore-scripts` then `npm run pack:release`. This prints the archive's SHA-512 integrity and does not publish it. Plain `npm pack` at the root packages the source tree instead.
+Import `./redact.ts` directly from local ESM source without a build. To build and verify `redact-0.2.1.tgz` locally, run `npm ci --prefix checks --ignore-scripts` then `npm run pack:release`. This prints the archive's SHA-512 integrity and does not publish it. Plain `npm pack` at the root packages the source tree instead.
 
 See the [matching rules and limitations](docs/design-docs/design.md#plain-text) and [verification guide](docs/verification.md). Run `node checks/gate.ts` from the checkout root for the full benchmark and test suites.

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "authorization-dotted-bearer-001",
+  "category": "authorization",
+  "input": ["failed: Bearer DEMO.ab", "failed: bearer dem.ode; ok=1"],
+  "expected": ["failed: Bearer [REDACTED]", "failed: bearer [REDACTED]; ok=1"],
+  "targets": [
+    { "id": "four-two", "kind": "span", "path": [0], "start": 15, "end": 22 },
+    { "id": "lowercase", "kind": "span", "path": [1], "start": 15, "end": 22 }
+  ]
+}

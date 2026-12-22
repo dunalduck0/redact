@@ -1,6 +1,6 @@
 # redact execution plan
 
-Status: M-01 through M-05 completed; M-06 verified locally, pending PR review
+Status: M-01 through M-06 completed; M-07 verified locally, pending PR review
 
 **Approval:** The user explicitly approved implementation of the merged design on 2026-12-18. The merged specification governs M-01 through M-03; earlier local drafts are not implementation sources or acceptance evidence.
 
@@ -54,6 +54,12 @@ References: [design](../../design-docs/design.md) and [verification gate](../../
 - **Depends on:** M-05 and explicit approval for MIT reuse, implementation and a release-preparation PR. Tagging, release creation and uploads are separate.
 - **Work:** Extend C-01 checks before implementing per-call limits and exact literals for text and decoded JSON. Keep the default benchmark and component isolation intact. Build the MIT-licensed ESM and declaration archive outside the component tree and test an isolated install.
 - **Done when:** Architecture and the complete gate pass against main; both PR jobs verify the archive, lock integrity, production-only install, declarations and JavaScript without type stripping. Review all outgoing content and metadata before pushing.
+
+### M-07 — Prepare the v0.2.1 redaction fixes
+
+- **Depends on:** M-06 and approval for local implementation and a patch PR.
+- **Work:** Handle seven-character dotted Bearer values, terminal hyphenated credential names, parentheses in unquoted passwords and decoded host session/signin fields. Preserve existing APIs, caller options and all prior cases.
+- **Done when:** Architecture and the full gate pass against main, the installed archive covers all four regressions, and both hosted jobs pass. Merge and release are separate steps.
 
 ## Progress log
 
@@ -112,3 +118,5 @@ References: [design](../../design-docs/design.md) and [verification gate](../../
 - 2026-12-22 UTC M-06 APPROVED — Implementation, MIT licensing and a v0.2.0 GitHub release tarball PR, not merge or publication. Base `127c8467d4b0a8a3c25cb1094065e6e961144730`. Five new text checks failed against the original detector before implementation. The existing compound and escaped-quote rules needed no expansion.
 - 2026-12-22 UTC M-06 EVIDENCE (local, Node.js v24.24.0) — `node checks/architecture.ts` and `node checks/gate.ts --base origin/main` passed (six suites, 372/372 tests). Full default benchmark: 67/67 targets, zero false positives, exact and idempotent output on 25/25 cases. Option checks run separately within the gate. After `npm ci --prefix checks --ignore-scripts --no-audit --no-fund`, two `npm run pack:release` builds produced identical SHA-512 integrity. Both passed clean offline production installs, declaration compilation and ESM execution without type stripping. A separate production install passed 96 synthetic escape and neighbor comparisons, key collision, depth and text limit checks. No release asset was uploaded.
 - 2026-12-22 UTC M-06 PR review — Reproduced repeated literal reads, unnecessary child access during preflight, stack overflow at the accepted depth and strict TypeScript callback errors on `59d156d`. C-01 now requires a unary overload, an options overload and one matching implementation for each Redactor function. After the corrections, `node checks/architecture.ts`, `node checks/gate.ts --base origin/main` (377/377 tests and the full default benchmark) and `npm run pack:release` passed locally on Node.js v26.13.0. A 3,000,000-unit overlapping run and early rejection of a 500,000-element array passed with a 64 MiB old-space limit. The installed fixture compiled and ran both callbacks.
+- 2026-12-22 UTC M-07 APPROVED — Local implementation and PR for v0.2.1. The v0.2.0 release asset matched the published SHA-256 and SHA-512. Its offline install and main `86fac8c124b142a96447f9f8368a3a4a7bf191c3` agreed on 30 synthetic probes. The original benchmark passed 67/67 targets across 25 cases. Before changing the detector, the expanded corpus missed all 13 new targets and preserved the new clean control; eight new direct tests failed.
+- 2026-12-22 UTC M-07 EVIDENCE (local, Node.js v26.13.0) — `node checks/architecture.ts` and `node checks/gate.ts --base origin/main` passed (six suites, 387/387 tests). The full default benchmark retained all previous cases unchanged: coverage 80/80, false positives 0/30 (clean 0/6, positive 0/24), exact and idempotent output 30/30. `npm run pack:release` verified archive integrity, the offline production install, declarations and JavaScript. A separate clean install ran all 30 cases, 96 password combinations, Bearer and cookie controls, exact literal overlaps and limit checks with type stripping disabled.

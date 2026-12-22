@@ -8,6 +8,14 @@ if (strings.map(redactText)[1] !== 'password=[REDACTED]' || strings.map(redactJS
 const text: string = redactText('DEMO_ADEMO_ADEMO_A PGPASSWORD=DEMO_B; tokenCount=2', options);
 if (text !== '[REDACTED] PGPASSWORD=[REDACTED]; tokenCount=2') throw new Error('Incorrect literal or assignment');
 if (redactText('Bearer DEMO_HEADER') !== 'Bearer [REDACTED]') throw new Error('Incorrect default behavior');
+const message = 'failed: Bearer dem.ode; session-token=DEMO_A; (password=DEMO_B(DEMO_C)).';
+if (redactText(message) !== 'failed: Bearer [REDACTED]; session-token=[REDACTED]; (password=[REDACTED]).') {
+  throw new Error('Incorrect credential boundaries');
+}
+const cookies = { '__Host-demo_session': 'DEMO_A', '__Host-demo_signin': 'DEMO_B', '__Host-demo_theme': 'DEMO_KEEP' };
+if (JSON.stringify(redactJSON(cookies)) !== '{"__Host-demo_session":"[REDACTED]","__Host-demo_signin":"[REDACTED]","__Host-demo_theme":"DEMO_KEEP"}') {
+  throw new Error('Incorrect cookie fields');
+}
 const jsonOptions: RedactJSONOptions = { ...options, maxDepth: 1 };
 const value: JsonValue = redactJSON({ service_api_token: 'DEMO_C', DEMO_ADEMO_A: 'DEMO_ADEMO_A', tokenCount: 2 }, jsonOptions);
 if (JSON.stringify(value) !== '{"service_api_token":"[REDACTED]","[REDACTED]":"[REDACTED]","tokenCount":2}') throw new Error('Incorrect JSON');

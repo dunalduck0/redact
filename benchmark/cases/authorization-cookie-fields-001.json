@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "authorization-cookie-fields-001",
+  "category": "authorization",
+  "input": {
+    "__Host-demo_session": "DEMO_A123456789_B123456789_C123456789_D1234",
+    "__Host-sample_signin": "DEMO_X123456789_Y123456789_Z123456789_W1234",
+    "__Host-demo_theme": "DEMO_KEEP"
+  },
+  "expected": {
+    "__Host-demo_session": "[REDACTED]",
+    "__Host-sample_signin": "[REDACTED]",
+    "__Host-demo_theme": "DEMO_KEEP"
+  },
+  "targets": [
+    { "id": "session", "kind": "field", "path": ["__Host-demo_session"] },
+    { "id": "signin", "kind": "field", "path": ["__Host-sample_signin"] }
+  ]
+}
