@@ -1,6 +1,6 @@
 # redact execution plan
 
-Status: M-01 through M-03 completed; M-04 in progress
+Status: M-01 through M-04 completed
 
 **Approval:** The user explicitly approved implementation of the merged design on 2026-12-18. The merged specification governs M-01 through M-03; earlier local drafts are not implementation sources or acceptance evidence.
 
@@ -93,3 +93,4 @@ References: [design](../../design-docs/design.md) and [verification gate](../../
 - 2026-12-21 M-04 APPROVED — Explicit approval covers all complete matching uppercase PEM blocks, including moving the `PUBLIC KEY` unit assertion from clean to positive. Retain incomplete private-key protection. Add GitHub token boundaries, case-insensitive Bearer with the eight-character minimum, the eight assignment/field names with the bare `code` HTTP status exception, and the generic host-cookie shape. The subsequent release request authorizes one v0.1 PR using the full benchmark as its gate.
 - M-04 STARTED — Confirmed the original implementation candidate `db5d446870d81b89d2e183e7a8a1f7495a940ba2` before edits. The original gate passed. The new independently authored corpus validated before implementation; the initial targeted run against the original detector failed 13 new behavior checks.
 - M-04 EVIDENCE (local, Node.js v26.13.0 on Windows) — The three release-history implementation trees are identical to the original M-01, M-02, and M-03 trees. `node checks/architecture.ts`, `node checks/gate.ts --base db5d446870d81b89d2e183e7a8a1f7495a940ba2`, and the local automated PR-equivalent `node checks/gate.ts --base eeb478b165f29111691328e1c382892c85dd1fbd` with `GITHUB_ACTIONS=true` passed (six suites, 341/341 tests). The full default `node benchmark/run.ts` retained all 14 previous cases and 21 targets unchanged and added six cases and 28 targets: coverage `49/49`, false positives `0/20` (clean `0/4`, positive `0/16`), exact output `20/20`, idempotency `20/20`. These are corpus results only, not hosted CI evidence or general detection guarantees.
+- 2026-12-22 UTC M-04 DONE — [Release PR #3](https://github.com/dunalduck0/redact/pull/3) opened against `main` after review of the outgoing history. [Hosted gate run](https://github.com/dunalduck0/redact/actions/runs/50989568018) at `d0f4f92269ffbf2ca435d28165e330dadcf5d14d` passed on Node.js v22.24.0 and v24.24.0. Both job logs confirm the full default A-04 benchmark ran and passed against the PR base above.
