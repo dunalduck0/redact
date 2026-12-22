@@ -17,7 +17,8 @@ const SCHEME = /(?:[Bb][Ee][Aa][Rr][Ee][Rr]\s+|[Bb]asic[ \t]+)/;
 const LEADING_SCHEME = new RegExp(`^${SCHEME.source}`);
 const UNQUOTED = new RegExp(String.raw`(?:${SCHEME.source})?(?:\[REDACTED\]|[^\s;,&"'()<>{}\[\]]+)`, 'y');
 const COOKIE_VALUE = /[^\s;,"'\\]+/y;
-const PADDING_BOUNDARY = /\s*(?:$|[;,&)>\]}])|\s+[A-Za-z][\w-]*\s*=(?=[^=])/y;
+const NEXT_FIELD = /\s+([A-Za-z][\w-]*)\s*[:=]/y;
+const METADATA_WORDS = new Set(['count', 'length', 'status', 'label', 'ok']);
 
 const TEXT_PATTERN = new RegExp([
   String.raw`\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_\w{20,})\b`,
@@ -26,8 +27,8 @@ const TEXT_PATTERN = new RegExp([
   String.raw`(?<![\w-])(?<scheme>${SCHEME.source})(?<credential>[\w.~+/-]+=*)`,
 ].join('|'), 'g');
 
-function isSensitiveName(name: string, allowCompound = true): boolean {
-  if (EXACT_NAMES.has(name.toLowerCase()) || (allowCompound && COMPOUND_NAME.test(name))) return true;
+function isSensitiveName(name: string): boolean {
+  if (EXACT_NAMES.has(name.toLowerCase()) || COMPOUND_NAME.test(name)) return true;
   const words = (name.match(WORD) ?? []).map((word) => word.toLowerCase());
   return PHRASES.some((phrase) => words.some((_word, start) =>
     phrase.every((part, offset) => words[start + offset] === part) &&
@@ -69,6 +70,35 @@ function assignmentSpan(source: string, offset: number, name: string | undefined
   return start < end ? [start, end] : null;
 }
 
+function schemeAssignmentSpan(source: string, index: number, scheme: string, credential: string): [number, number] | null {
+  const separator = credential.indexOf('=');
+  if (separator < 0) return null;
+  const name = credential.slice(0, separator);
+  if (!/^[A-Za-z][\w-]*$/.test(name) || !isSensitiveName(name)) return null;
+
+  const credentialStart = index + scheme.length;
+  const end = credentialStart + credential.length;
+  const quote = source[index - 1];
+  if (quote === '"' || quote === "'") {
+    const delimiter = source[index - 2] === '\\' ? `\\${quote}` : quote;
+    if (source.startsWith(delimiter, end)) return null;
+  }
+
+  // A separate metadata or credential field is not a value. Otherwise prefer masking
+  // the full assignment, since its value can itself contain ':' or '='.
+  NEXT_FIELD.lastIndex = end;
+  const next = NEXT_FIELD.exec(source)?.[1];
+  if (next) {
+    const lastWord = next.match(WORD)?.at(-1);
+    if (isSensitiveName(next) || (lastWord && METADATA_WORDS.has(lastWord.toLowerCase()))) return null;
+  }
+
+  let offset = credentialStart + separator + 1;
+  while (offset < source.length && /\s/.test(source[offset])) offset++;
+  const span = assignmentSpan(source, offset, name);
+  return span && span[1] > end ? span : null;
+}
+
 export function redactText(text: string): string {
   const source = text.replace(PRIVATE_KEY_BLOCK, MASK).replace(PEM_BLOCK, MASK);
   const pattern = new RegExp(TEXT_PATTERN);
@@ -86,15 +116,15 @@ export function redactText(text: string): string {
       }
       [start, pattern.lastIndex] = span;
     } else if (scheme !== undefined) {
-      // A suffix alone must not turn a padded Bearer and its neighbor into an assignment.
-      PADDING_BOUNDARY.lastIndex = pattern.lastIndex;
-      const assignment = credential.endsWith('=') && pattern.lastIndex < source.length &&
-        isSensitiveName(credential.slice(0, -1), !PADDING_BOUNDARY.test(source));
-      if (assignment || credential.length < 8 || (/^basic/i.test(scheme) && !/[^a-z]/.test(credential))) {
+      const span = schemeAssignmentSpan(source, match.index, scheme, credential);
+      if (span) {
+        [start, pattern.lastIndex] = span;
+      } else if (credential.length < 8 || (/^basic/i.test(scheme) && !/[^a-z]/.test(credential))) {
         pattern.lastIndex = match.index + 1;
         continue;
+      } else {
+        start += scheme.length;
       }
-      start += scheme.length;
     }
     result += source.slice(copied, start) + MASK;
     copied = pattern.lastIndex;

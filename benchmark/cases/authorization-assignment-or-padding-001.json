@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "authorization-assignment-or-padding-001",
+  "category": "authorization",
+  "input": [
+    "Bearer PGPASSWORD=; label=DEMO_KEEP",
+    "Bearer PGPASSWORD= tokenCount=2",
+    "Bearer DEMO_TOKEN= tokenCount:2",
+    "\"Bearer DEMO_TOKEN=\"",
+    "Bearer session_token= DEMO_A=DEMO_B",
+    "Bearer session_token==DEMO_VALUE",
+    "Bearer session_token==; label=DEMO_KEEP",
+    "Bearer session_token=\"DEMO_A=DEMO_B\"; ok=1"
+  ],
+  "expected": [
+    "Bearer [REDACTED]; label=DEMO_KEEP",
+    "Bearer [REDACTED] tokenCount=2",
+    "Bearer [REDACTED] tokenCount:2",
+    "\"Bearer [REDACTED]\"",
+    "Bearer session_token= [REDACTED]",
+    "Bearer session_token=[REDACTED]",
+    "Bearer [REDACTED]; label=DEMO_KEEP",
+    "Bearer session_token=\"[REDACTED]\"; ok=1"
+  ],
+  "targets": [
+    { "id": "exact-padding", "kind": "span", "path": [0], "start": 7, "end": 18 },
+    { "id": "exact-counter", "kind": "span", "path": [1], "start": 7, "end": 18 },
+    { "id": "compound-counter", "kind": "span", "path": [2], "start": 7, "end": 18 },
+    { "id": "quoted-padding", "kind": "span", "path": [3], "start": 8, "end": 19 },
+    { "id": "embedded-equals", "kind": "span", "path": [4], "start": 22, "end": 35 },
+    { "id": "leading-equals", "kind": "span", "path": [5], "start": 21, "end": 32 },
+    { "id": "double-padding", "kind": "span", "path": [6], "start": 7, "end": 22 },
+    { "id": "quoted-assignment", "kind": "span", "path": [7], "start": 22, "end": 35 }
+  ]
+}
