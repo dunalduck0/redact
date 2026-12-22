@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "mixed-design-text-001",
+  "category": "mixed",
+  "input": "sent Bearer DEMO_HEADER; accessTokenValue=DEMO_ONE; accessTokenValue=DEMO_TWO; tokenCount=2",
+  "expected": "sent Bearer [REDACTED]; accessTokenValue=[REDACTED]; accessTokenValue=[REDACTED]; tokenCount=2",
+  "targets": [
+    { "id": "bearer-credential", "kind": "span", "path": [], "start": 12, "end": 23 },
+    { "id": "access-token-1", "kind": "span", "path": [], "start": 42, "end": 50 },
+    { "id": "access-token-2", "kind": "span", "path": [], "start": 69, "end": 77 }
+  ]
+}

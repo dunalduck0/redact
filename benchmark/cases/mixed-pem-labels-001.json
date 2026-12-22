@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "mixed-pem-labels-001",
+  "category": "mixed",
+  "input": [
+    "a -----BEGIN DEMO BLOCK-----\nDEMO_A\nDEMO_B\n-----END DEMO BLOCK----- b",
+    "-----BEGIN PUBLIC KEY-----\nDEMO_PUBLIC\n-----END PUBLIC KEY-----",
+    "-----BEGIN RSA PRIVATE KEY-----\nDEMO_PART"
+  ],
+  "expected": ["a [REDACTED] b", "[REDACTED]", "[REDACTED]"],
+  "targets": [
+    { "id": "multiline", "kind": "span", "path": [0], "start": 2, "end": 67 },
+    { "id": "public", "kind": "span", "path": [1], "start": 0, "end": 63 },
+    { "id": "incomplete-private", "kind": "span", "path": [2], "start": 0, "end": 41 }
+  ]
+}

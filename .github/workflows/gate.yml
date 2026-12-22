@@ -1,0 +1,28 @@
+name: required-pr-gate
+
+# A-04: the full gate, including the full benchmark, runs on every pull request.
+# No path filters, branch filters, conditions, or opt-outs.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: gate (Node.js ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.x', '24.x']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Required PR gate
+        run: node checks/gate.ts --base "${{ github.event.pull_request.base.sha }}"

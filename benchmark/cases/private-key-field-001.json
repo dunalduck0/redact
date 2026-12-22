@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "private-key-field-001",
+  "category": "private-key",
+  "input": {
+    "service": "DEMO_SERVICE",
+    "privateKeyPem": "-----BEGIN EC PRIVATE KEY-----\nDEMO_EC_KEY\n-----END EC PRIVATE KEY-----",
+    "keyCount": 1
+  },
+  "expected": {
+    "service": "DEMO_SERVICE",
+    "privateKeyPem": "[REDACTED]",
+    "keyCount": 1
+  },
+  "targets": [
+    { "id": "private-key-pem", "kind": "field", "path": ["privateKeyPem"] }
+  ]
+}

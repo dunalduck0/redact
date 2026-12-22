@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "mixed-design-fields-001",
+  "category": "mixed",
+  "input": {
+    "entries": [
+      {
+        "authorizationHeader": "Bearer DEMO_HEADER",
+        "privateKeyPem": "DEMO_KEY",
+        "accessTokenValue": "DEMO_TOKEN",
+        "tokenCount": 2,
+        "label": "DEMO_FIRST"
+      },
+      { "label": "DEMO_SECOND" }
+    ]
+  },
+  "expected": {
+    "entries": [
+      {
+        "authorizationHeader": "[REDACTED]",
+        "privateKeyPem": "[REDACTED]",
+        "accessTokenValue": "[REDACTED]",
+        "tokenCount": 2,
+        "label": "DEMO_FIRST"
+      },
+      { "label": "DEMO_SECOND" }
+    ]
+  },
+  "targets": [
+    { "id": "authorization-header", "kind": "field", "path": ["entries", 0, "authorizationHeader"] },
+    { "id": "private-key-pem", "kind": "field", "path": ["entries", 0, "privateKeyPem"] },
+    { "id": "access-token-value", "kind": "field", "path": ["entries", 0, "accessTokenValue"] }
+  ]
+}

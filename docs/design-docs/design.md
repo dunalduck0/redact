@@ -27,7 +27,14 @@ After:
 sent Bearer [REDACTED]; accessTokenValue=[REDACTED]; accessTokenValue=[REDACTED]; tokenCount=2
 ```
 
-Redactor recognizes standalone authorization values, private-key blocks, and assignments to known sensitive names. It replaces each matching span, including repeated occurrences, with `[REDACTED]`, leaving surrounding text and the `Bearer` scheme of an embedded credential intact. It matches known names, not arbitrary substrings: `tokenCount` is a near-miss, not a match.
+Redactor replaces each matching span, including repeated occurrences, with `[REDACTED]`. It keeps surrounding text, assignment names, separators, quote delimiters, and embedded authorization schemes.
+
+- **PEM:** Mask complete blocks, including armor, with matching uppercase letter/space labels (including `PUBLIC KEY` and `CERTIFICATE`). Labels are not proof of content. A private-key opener, including typed private keys, without its matching end masks through end of text. Other incomplete blocks are not selected as blocks.
+- **GitHub:** At word boundaries, mask the whole case-sensitive `gh[pousr]_` plus at least 16 ASCII alphanumerics, or `github_pat_` plus at least 20 ASCII alphanumerics or underscores.
+- **Authorization:** Standalone `Bearer` is case-insensitive and accepts whitespace followed by ASCII alphanumerics or `._~+/-` with optional trailing `=` padding. Preserve the original scheme and whitespace. Require at least eight token characters including padding; this leaves short credentials visible and can mask longer prose words. Standalone `Basic`/`basic` still requires a space or tab and a token of at least eight characters with something other than lowercase letters. Sensitive assignments do not require this minimum.
+- **Names:** Retain the existing word-based `authorization`, `private key`, and `access token` phrases, including `access_token`, with optional prefix words and only `header`, `pem`, or `value` qualifiers. Also match the exact names `refresh_token`, `device_code`, `user_code`, `client_secret`, `password`, `token`, and `code` case-insensitively. Bare `code` excludes three-digit HTTP status values `100` through `599` (numbers or exact decimal strings). This can miss three-digit secrets and mask unrelated codes. `statusCode`, `tokenCount`, and `passwordHint` do not match.
+- **Assignments:** Accept `:` or `=` and optional single or double quotes. Quoted values support escaped quotes, one layer of backslash-quoted delimiters, and masking through end of text if unclosed. An unterminated value can therefore hide subsequent text. Unquoted values stop at whitespace or common delimiters such as `;`, `,`, or `&`.
+- **Cookies:** Mask values of case-sensitive `__Host-<lowercase>_<lowercase>=` names with two nonempty ASCII letter runs. Preserve the name and following semicolon-separated cookies. This heuristic can include non-session cookies and excludes other naming styles.
 
 ### JSON trees
 
@@ -65,7 +72,7 @@ After:
 }
 ```
 
-A matched field takes precedence over text matching or traversal inside its value. Redactor replaces the whole value with `[REDACTED]`, including any scheme, while retaining the key. It leaves unrelated values and array order intact. It never mutates the input or shares result containers with it. Results are deterministic and idempotent: redacting a result again produces the same string or an equal JSON tree.
+The same sensitive names and bare `code` exception apply to decoded fields. A matched field takes precedence over text matching or traversal inside its value. Redactor replaces the whole value with `[REDACTED]`, including any scheme, while retaining the key. It leaves unrelated values and array order intact. It never mutates the input or shares result containers with it. Results are deterministic and idempotent: redacting a result again produces the same string or an equal JSON tree.
 
 `redactJSON` assumes a finite JSON tree: strings, finite numbers, booleans, null, dense arrays, and plain objects with enumerable string data keys. Cycles, accessors, sparse arrays, custom instances, and other non-JSON values are outside the contract. Object key order is irrelevant; array order and string content are exact. Detection is not comprehensive. Redactor does not automatically intercept logging or guarantee that a result is safe to disclose. No consumer projects or integrations are in scope.
 

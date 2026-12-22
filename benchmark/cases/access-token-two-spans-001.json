@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "access-token-two-spans-001",
+  "category": "access-token",
+  "input": "accessTokenValue=DEMO_ONE; accessTokenValue=DEMO_TWO; tokenCount=2",
+  "expected": "accessTokenValue=[REDACTED]; accessTokenValue=[REDACTED]; tokenCount=2",
+  "targets": [
+    { "id": "access-token-1", "kind": "span", "path": [], "start": 17, "end": 25 },
+    { "id": "access-token-2", "kind": "span", "path": [], "start": 44, "end": 52 }
+  ]
+}

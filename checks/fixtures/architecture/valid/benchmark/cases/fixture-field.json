@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "fixture-field",
+  "category": "access-token",
+  "input": { "accessTokenValue": "DEMO_TOKEN", "tokenCount": 2 },
+  "expected": { "accessTokenValue": "[REDACTED]", "tokenCount": 2 },
+  "targets": [{ "id": "access-token-value", "kind": "field", "path": ["accessTokenValue"] }]
+}

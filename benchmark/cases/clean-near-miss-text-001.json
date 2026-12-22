@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "clean-near-miss-text-001",
+  "category": "clean",
+  "input": "tokenCount=2; accessTokenCount=4; privateKeyPemLength=3; the Bearer of good news",
+  "expected": "tokenCount=2; accessTokenCount=4; privateKeyPemLength=3; the Bearer of good news",
+  "targets": []
+}

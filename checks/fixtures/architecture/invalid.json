@@ -1,0 +1,197 @@
+{
+  "a01-redactor-imports-cases": {
+    "prepend": { "redact.ts": "import { parseCases } from './benchmark/cases.ts';\n" },
+    "expect": [{ "rule": "A-01", "location": "redact.ts:1:1", "includes": "Redactor may not import project modules" }]
+  },
+  "a01-cases-type-imports-scorer": {
+    "prepend": { "benchmark/cases.ts": "import type { Report } from './score.ts';\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/cases.ts:1:1", "includes": "forbidden dependency on Scorer" }]
+  },
+  "a01-scorer-value-imports-cases": {
+    "replace": { "benchmark/score.ts": [["import type { Case } from './cases.ts';", "import { type Case, parseCases } from './cases.ts';"]] },
+    "expect": [{ "rule": "A-01", "location": "benchmark/score.ts:2:1", "includes": "import type" }]
+  },
+  "a01-scorer-inline-type-import": {
+    "replace": { "benchmark/score.ts": [["import type { Case } from './cases.ts';", "import { type Case } from './cases.ts';"]] },
+    "expect": [{ "rule": "A-01", "location": "benchmark/score.ts:2:1", "includes": "types only" }]
+  },
+  "a01-unexpected-benchmark-path": {
+    "add": { "benchmark/helpers.ts": "export const DEMO_HELPER = 1;\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/helpers.ts", "includes": "unexpected path" }]
+  },
+  "a01-unexpected-root-executable": {
+    "add": { "lib/extra.js": "export const DEMO_EXTRA = 1;\n" },
+    "expect": [{ "rule": "A-01", "location": "lib/extra.js", "includes": "unexpected executable" }]
+  },
+  "a01-code-in-case-directory": {
+    "add": { "benchmark/cases/notes.ts": "export const DEMO_NOTE = 1;\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/cases/notes.ts", "includes": "unexpected path" }]
+  },
+  "a01-nested-case-directory": {
+    "add": { "benchmark/cases/nested/demo.json": "{}\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/cases/nested/demo.json", "includes": "unexpected path" }]
+  },
+  "a01-reexport-from": {
+    "prepend": { "benchmark/run.ts": "export { parseCases } from './cases.ts';\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/run.ts:1:1", "includes": "re-export" }]
+  },
+  "a01-reexport-star": {
+    "prepend": { "benchmark/cases.ts": "export * from './score.ts';\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/cases.ts:1:1", "includes": "re-export" }]
+  },
+  "a01-reexport-imported-binding": {
+    "append": { "benchmark/run.ts": "export { parseCases };\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/run.ts:", "includes": "imported binding" }]
+  },
+  "a01-dynamic-import": {
+    "prepend": { "benchmark/score.ts": "const later = import('./cases.ts');\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/score.ts:1:15", "includes": "dynamic import()" }]
+  },
+  "a01-require": {
+    "prepend": { "benchmark/cases.ts": "const fs = require('node:fs');\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/cases.ts:1:12", "includes": "require" }]
+  },
+  "a01-import-equals": {
+    "prepend": { "benchmark/run.ts": "import fs = require('node:fs');\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/run.ts:1:1", "includes": "import-equals" }]
+  },
+  "a01-function-constructor": {
+    "prepend": { "redact.ts": "const make = new Function('return 1');\n" },
+    "expect": [{ "rule": "A-01", "location": "redact.ts:1:18", "includes": "Function" }]
+  },
+  "a01-constructor-access": {
+    "prepend": { "redact.ts": "const make = (() => 0).constructor('return 1');\n" },
+    "expect": [{ "rule": "A-01", "location": "redact.ts:1:24", "includes": "constructor access" }]
+  },
+  "a01-eval": {
+    "prepend": { "redact.ts": "const value = eval('1');\n" },
+    "expect": [{ "rule": "A-01", "location": "redact.ts:1:15", "includes": "eval" }]
+  },
+  "a01-third-party": {
+    "prepend": { "benchmark/score.ts": "import lodash from 'lodash';\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/score.ts:1:1", "includes": "third-party" }]
+  },
+  "a01-missing-extension": {
+    "replace": { "benchmark/run.ts": [["import { parseCases, type Case } from './cases.ts';", "import { parseCases, type Case } from './cases';"]] },
+    "expect": [{ "rule": "A-01", "location": "benchmark/run.ts:6:1", "includes": "explicit '.ts'" }]
+  },
+  "a01-deep-import-of-checks": {
+    "prepend": { "benchmark/run.ts": "import { deepEqual } from '../checks/lib/json.ts';\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/run.ts:1:1", "includes": "non-component path 'checks/lib/json.ts'" }]
+  },
+  "a01-json-module-import": {
+    "prepend": { "benchmark/run.ts": "import corpus from './cases/fixture-field.json' with { type: 'json' };\n" },
+    "expect": [{ "rule": "A-01", "location": "benchmark/run.ts:1:1", "includes": "'.ts'" }]
+  },
+  "a03-pure-fs-import": {
+    "prepend": { "redact.ts": "import { readFileSync } from 'node:fs';\n" },
+    "expect": [{ "rule": "A-03", "location": "redact.ts:1:1", "includes": "built-in module 'node:fs'" }]
+  },
+  "a03-pure-console": {
+    "prepend": { "benchmark/cases.ts": "console.log('DEMO_TRACE');\n" },
+    "expect": [{ "rule": "A-03", "location": "benchmark/cases.ts:1:1", "includes": "console.log" }]
+  },
+  "a03-pure-escaped-console": {
+    "prepend": { "benchmark/cases.ts": "\\u0063onsole.error('DEMO_TRACE');\n" },
+    "expect": [{ "rule": "A-03", "location": "benchmark/cases.ts:1:1", "includes": "console.error" }]
+  },
+  "a03-pure-process-env": {
+    "prepend": { "benchmark/score.ts": "const flag = process.env.DEMO_FLAG;\n" },
+    "expect": [{ "rule": "A-03", "location": "benchmark/score.ts:1:14", "includes": "process.env" }]
+  },
+  "a03-pure-global-this": {
+    "prepend": { "redact.ts": "const scope = globalThis;\n" },
+    "expect": [{ "rule": "A-03", "location": "redact.ts:1:15", "includes": "globalThis" }]
+  },
+  "a03-pure-import-meta": {
+    "prepend": { "benchmark/score.ts": "const here = import.meta.url;\n" },
+    "expect": [{ "rule": "A-03", "location": "benchmark/score.ts:1:14", "includes": "import.meta" }]
+  },
+  "a03-runner-fs-write": {
+    "replace": { "benchmark/run.ts": [["import { readdirSync, readFileSync } from 'node:fs';", "import { readdirSync, readFileSync, writeFileSync } from 'node:fs';"]] },
+    "expect": [{ "rule": "A-03", "location": "benchmark/run.ts:2:1", "includes": "writeFileSync" }]
+  },
+  "a03-runner-fs-namespace": {
+    "prepend": { "benchmark/run.ts": "import * as fs from 'node:fs';\n" },
+    "expect": [{ "rule": "A-03", "location": "benchmark/run.ts:1:1", "includes": "namespace" }]
+  },
+  "a03-runner-subprocess": {
+    "prepend": { "benchmark/run.ts": "import { spawnSync } from 'node:child_process';\n" },
+    "expect": [{ "rule": "A-03", "location": "benchmark/run.ts:1:1", "includes": "'node:child_process'" }]
+  },
+  "a03-runner-network-module": {
+    "prepend": { "benchmark/run.ts": "import { request } from 'node:https';\n" },
+    "expect": [{ "rule": "A-03", "location": "benchmark/run.ts:1:1", "includes": "'node:https'" }]
+  },
+  "a03-runner-fetch": {
+    "prepend": { "benchmark/run.ts": "const pending = fetch('https://demo.invalid/');\n" },
+    "expect": [{ "rule": "A-03", "location": "benchmark/run.ts:1:17", "includes": "fetch" }]
+  },
+  "a03-runner-env": {
+    "prepend": { "benchmark/run.ts": "const demoPath = process.env.DEMO_PATH;\n" },
+    "expect": [{ "rule": "A-03", "location": "benchmark/run.ts:1:18", "includes": "process.env" }]
+  },
+  "a03-runner-cwd": {
+    "prepend": { "benchmark/run.ts": "const where = process.cwd();\n" },
+    "expect": [{ "rule": "A-03", "location": "benchmark/run.ts:1:15", "includes": "process.cwd" }]
+  },
+  "a03-runner-unprefixed-builtin": {
+    "prepend": { "benchmark/run.ts": "import { join as joinPath } from 'path';\n" },
+    "expect": [{ "rule": "A-03", "location": "benchmark/run.ts:1:1", "includes": "'node:' prefix" }]
+  },
+  "c01-missing-redact-text": {
+    "replace": { "redact.ts": [["export function redactText(", "function redactText("]] },
+    "expect": [{ "rule": "C-01", "location": "redact.ts:1:1", "includes": "missing required export 'redactText'" }]
+  },
+  "c01-incompatible-redact-json": {
+    "replace": { "redact.ts": [["export function redactJSON(value: JsonValue): JsonValue {", "export function redactJSON(value: unknown): unknown {"]] },
+    "expect": [{ "rule": "C-01", "location": "redact.ts:18:1", "includes": "parameter 1 must be typed JsonValue" }]
+  },
+  "c01-async-redact-text": {
+    "replace": { "redact.ts": [["export function redactText(text: string): string {", "export async function redactText(text: string): Promise<string> {"]] },
+    "expect": [{ "rule": "C-01", "location": "redact.ts:14:1", "includes": "async-function" }]
+  },
+  "c02-missing-parse-cases": {
+    "replace": { "benchmark/cases.ts": [["export function parseCases(", "export function parseCorpus("]] },
+    "expect": [{ "rule": "C-02", "location": "benchmark/cases.ts:1:1", "includes": "'parseCases'" }]
+  },
+  "c02-incompatible-assert-json": {
+    "replace": { "benchmark/cases.ts": [["export function assertJson(value: unknown): void {", "export function assertJson(value: unknown): boolean {"]] },
+    "expect": [{ "rule": "C-02", "location": "benchmark/cases.ts:19:1", "includes": "return type must be void" }]
+  },
+  "c02-missing-target-type": {
+    "replace": { "benchmark/cases.ts": [["export interface Target {", "interface Target {"]] },
+    "expect": [{ "rule": "C-02", "location": "benchmark/cases.ts:1:1", "includes": "'Target'" }]
+  },
+  "c03-extra-parameter": {
+    "replace": { "benchmark/score.ts": [["export function scoreCases(observations: readonly Observation[]): Report {", "export function scoreCases(observations: readonly Observation[], strict: boolean): Report {"]] },
+    "expect": [{ "rule": "C-03", "location": "benchmark/score.ts:33:1", "includes": "expected 1 parameter(s), found 2" }]
+  },
+  "c03-missing-report-type": {
+    "replace": { "benchmark/score.ts": [["export interface Report {", "interface Report {"]] },
+    "expect": [{ "rule": "C-03", "location": "benchmark/score.ts:1:1", "includes": "'Report'" }]
+  },
+  "c04-arrow-run-benchmark": {
+    "replace": { "benchmark/run.ts": [["export function runBenchmark(cases: readonly Case[], detector: Detector): Report {", "export const runBenchmark = (cases: readonly Case[], detector: Detector): Report => {"]] },
+    "expect": [{ "rule": "C-04", "location": "benchmark/run.ts:15:1", "includes": "found const" }]
+  },
+  "c04-detector-shape": {
+    "replace": { "benchmark/run.ts": [["export type Detector = (input: Parameters<typeof redactJSON>[0]) => ReturnType<typeof redactJSON>;", "export type Detector = (input: unknown) => unknown;"]] },
+    "expect": [{ "rule": "C-04", "location": "benchmark/run.ts:9:1", "includes": "export 'Detector' is incompatible" }]
+  },
+  "c04-optional-detector": {
+    "replace": { "benchmark/run.ts": [["detector: Detector): Report {", "detector?: Detector): Report {"]] },
+    "expect": [{ "rule": "C-04", "location": "benchmark/run.ts:15:1", "includes": "must be required" }]
+  },
+  "final-integration-missing-scorer": {
+    "remove": ["benchmark/score.ts"],
+    "expect": [
+      { "rule": "C-03", "location": "benchmark/score.ts", "includes": "required at final integration" },
+      { "rule": "A-01", "location": "benchmark/run.ts:7:1", "includes": "does not resolve" }
+    ]
+  },
+  "final-integration-missing-corpus": {
+    "remove": ["benchmark/cases/fixture-field.json", "benchmark/cases/fixture-clean.json"],
+    "expect": [{ "rule": "A-04", "location": "benchmark/cases/", "includes": "corpus is required at final integration" }]
+  }
+}

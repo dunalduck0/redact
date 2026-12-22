@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "clean-pattern-boundaries-001",
+  "category": "clean",
+  "input": [
+    "-----BEGIN DEMO BLOCK-----\nDEMO_BODY\n-----END OTHER BLOCK-----",
+    "ghp_DEMODEMODEMODEM github_pat_DEMO_DEMO_DEMO_DEMO xghr_DEMODEMODEMODEMO ghu_DEMODEMODEMODEMO_",
+    "Bearer of good news; Bearer short1; BEARER DEMO_A",
+    "code=200; status_code=DEMO_OK; tokenCount=2; passwordHint=DEMO_KEEP",
+    "__Host-demo_auth1=DEMO_KEEP; __Host-demo_AUTH=DEMO_KEEP; __host-demo_auth=DEMO_KEEP",
+    { "code": "503", "statusCode": 404, "tokenCount": 1, "client_secret_length": 2 }
+  ],
+  "expected": [
+    "-----BEGIN DEMO BLOCK-----\nDEMO_BODY\n-----END OTHER BLOCK-----",
+    "ghp_DEMODEMODEMODEM github_pat_DEMO_DEMO_DEMO_DEMO xghr_DEMODEMODEMODEMO ghu_DEMODEMODEMODEMO_",
+    "Bearer of good news; Bearer short1; BEARER DEMO_A",
+    "code=200; status_code=DEMO_OK; tokenCount=2; passwordHint=DEMO_KEEP",
+    "__Host-demo_auth1=DEMO_KEEP; __Host-demo_AUTH=DEMO_KEEP; __host-demo_auth=DEMO_KEEP",
+    { "code": "503", "statusCode": 404, "tokenCount": 1, "client_secret_length": 2 }
+  ],
+  "targets": []
+}

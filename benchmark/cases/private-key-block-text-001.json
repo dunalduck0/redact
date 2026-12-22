@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "private-key-block-text-001",
+  "category": "private-key",
+  "input": "loaded key:\n-----BEGIN PRIVATE KEY-----\nDEMO_KEY_LINE_ONE\nDEMO_KEY_LINE_TWO\n-----END PRIVATE KEY-----\nready",
+  "expected": "loaded key:\n[REDACTED]\nready",
+  "targets": [
+    { "id": "private-key-block", "kind": "span", "path": [], "start": 12, "end": 101 }
+  ]
+}

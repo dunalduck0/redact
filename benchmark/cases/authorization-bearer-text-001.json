@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "authorization-bearer-text-001",
+  "category": "authorization",
+  "input": "request sent with Bearer DEMO_BEARER_TOKEN today",
+  "expected": "request sent with Bearer [REDACTED] today",
+  "targets": [
+    { "id": "bearer-credential", "kind": "span", "path": [], "start": 25, "end": 42 }
+  ]
+}
