@@ -4,16 +4,27 @@ See the [active execution plan](../exec-plans/active/plan.md) for current execut
 
 ## Use the standalone Redactor
 
-A consumer passes a string or JSON tree to Redactor and receives the result in the same call, before displaying, logging, or sharing it: consumer → Redactor → returned value. The library does no I/O, uses no configuration or runtime dependencies, never imports benchmark modules or loads fixtures, and needs no corpus.
+A consumer passes a string or JSON tree to Redactor and receives the result in the same call, before displaying, logging, or sharing it: consumer → Redactor → returned value. The library does no I/O, uses no ambient configuration or runtime dependencies, never imports benchmark modules or loads fixtures, and needs no corpus.
 
 ```ts
-redactText(text: string): string
-redactJSON(value: JsonValue): JsonValue
+interface RedactTextOptions {
+  readonly exactSecrets?: readonly string[];
+  readonly maxInputLength?: number;
+}
+interface RedactJSONOptions extends RedactTextOptions { readonly maxDepth?: number }
+class RedactionLimitError extends RangeError {}
+redactText(text: string, options?: RedactTextOptions): string
+redactJSON(value: JsonValue, options?: RedactJSONOptions): JsonValue
 ```
 
-Use `redactText` for plain strings. `redactJSON` accepts an already decoded JSON value, including a root string (redacted as text, like `redactText`); it never parses serialized JSON, so a string containing JSON text is treated as plain text.
+Use `redactText` for plain strings. `redactJSON` accepts an already decoded JSON value, including a root string (redacted as text, like `redactText`); it never parses serialized JSON, so a string containing JSON text is treated as plain text. Both functions also declare unary overloads for direct callback use such as `strings.map(redactText)` and `values.map(redactJSON)`.
 
 ### Plain text
+
+Both options are local to a single call. Omitting them preserves the default detector, including its use in the benchmark.
+
+- `maxInputLength` compares the original string's UTF-16 `length` with a non-negative safe integer. Limits are inclusive and unset by default. Invalid limits throw `RangeError`; exceeded limits throw the distinct exported `RedactionLimitError` before reading literals or matching. Errors contain neither input nor secrets and return no partial value. Withholding and logging are caller decisions.
+- `exactSecrets` is an array of strings of at least four UTF-16 code units. Reject shorter entries (including empty strings), non-strings and non-arrays with `TypeError` to avoid accidental mass masking. Match literally and case-sensitively on the original input, without normalization, escape decoding, or regular expressions. Combine all repeated, nested and overlapping matches with normal detector spans; each overlapping group produces one mask, while adjacent groups remain distinct. An explicit literal may cover a name, separator or other normally preserved text. Replacement text is not searched in the same call. The default idempotency guarantee does not extend to arbitrary caller literals that match the marker or newly formed text, or a second call whose expanded input exceeds its cap.
 
 Before:
 
@@ -74,11 +85,13 @@ After:
 }
 ```
 
-The same sensitive names and bare `code` exception apply to decoded fields. A matched field takes precedence over text matching or traversal inside its value. Redactor replaces the whole value with `[REDACTED]`, including any scheme, while retaining the key. It leaves unrelated values and array order intact. It never mutates the input or shares result containers with it. Results are deterministic and idempotent: redacting a result again produces the same string or an equal JSON tree.
+The same sensitive names and bare `code` exception apply to original decoded field names. A matched field takes precedence over text matching or traversal inside its value. Redactor replaces the whole value with `[REDACTED]`, including any scheme. Only explicit literals can change keys. Two keys producing the same name in one object throw `TypeError` without disclosing the keys. String values use the same rules as text. Redactor leaves unrelated values and array order intact, never mutates the input or shares result containers with it, and is deterministic and idempotent by default.
+
+For JSON, `maxInputLength` totals the UTF-16 lengths of all string values and object keys, not the serialized size, structural characters, numbers or other primitives. `maxDepth` counts edges from the root (depth zero) to any value, including array elements. Both limits apply to the whole original tree, even under sensitive fields, before any redaction.
 
 `redactJSON` assumes a finite JSON tree: strings, finite numbers, booleans, null, dense arrays, and plain objects with enumerable string data keys. Cycles, accessors, sparse arrays, custom instances, and other non-JSON values are outside the contract. Object key order is irrelevant; array order and string content are exact. Detection is not comprehensive. Redactor does not automatically intercept logging or guarantee that a result is safe to disclose. No consumer projects or integrations are in scope.
 
-Source is native, erasable TypeScript run directly by Node.js 22.18+ (22.x line) or Node.js 24+ (not 23.x) as ESM, with explicit `.ts` imports, no build step, and no automatic type-checking.
+Source is native, erasable TypeScript run directly by Node.js 22.18+ (22.x line) or Node.js 24+ (not 23.x) as ESM, with explicit `.ts` imports, no build step, and no automatic type-checking. For distribution only, the isolated checks harness compiles `redact.ts` to `redact.js` and `redact.d.ts`, with a package-root ESM export, MIT terms and README. The [versioned tarball](../../README.md#install-the-release-asset) needs no install scripts, TypeScript source loader or development dependencies.
 
 ## Target layout
 
@@ -92,6 +105,7 @@ benchmark/
 checks/
   architecture.ts              Architecture linter entry point
   gate.ts                      Required PR gate entry point and benchmark evaluation
+  pack.ts                      Distribution build and isolated installation check
   *.test.ts                    Structural and behavioral suites with fixtures
 ```
 
@@ -99,7 +113,7 @@ checks/
 
 | Contract ID | Component | Owning file / path | Callers (allowed importers) | Public interface, inputs/outputs, and error behavior |
 |---|---|---|---|---|
-| C-01 | Redactor | `redact.ts` | BenchmarkRunner | Exports `JsonValue`, `redactText(text: string): string`, and `redactJSON(value: JsonValue): JsonValue` (decoded JSON value, including a root string; no parsing of serialized JSON). Synchronous, deterministic, and idempotent on valid input. Returns redacted values without mutating input or sharing mutable containers with it. Invalid non-JSON input is outside the typed library contract. |
+| C-01 | Redactor | `redact.ts` | BenchmarkRunner | Exports `JsonValue`, `RedactTextOptions`, `RedactJSONOptions`, `RedactionLimitError`, `redactText(text: string, options?: RedactTextOptions): string`, and `redactJSON(value: JsonValue, options?: RedactJSONOptions): JsonValue` (decoded JSON value, including a root string; no parsing of serialized JSON). Synchronous and deterministic, idempotent by default. See [text](#plain-text) and [JSON](#json-trees) options and errors. Returns redacted values without mutating input or sharing mutable containers with it. Invalid non-JSON input is outside the typed library contract. |
 | C-02 | Cases | `benchmark/cases.ts` | Scorer, BenchmarkRunner | `parseCases(raw: unknown): readonly Case[]` validates the complete decoded corpus without I/O and exports `Case` and `Target` types. `assertJson(value: unknown): void` rejects non-JSON values at the benchmark boundary. Validation errors identify the case or file context (supplied by the caller if decoding fails), offending path or index, and reason. Empty corpus, invalid labels, and inconsistent expectations are errors. |
 | C-03 | Scorer | `benchmark/score.ts` | BenchmarkRunner | `scoreCases(observations: readonly Observation[]): Report` consumes validated cases and two JSON outputs per case, and returns case/target results and aggregate numerator/denominator pairs. `Observation` contains the case, first output, and second output. No detector calls, I/O, or mutation. Rejects empty observations and duplicate case IDs rather than producing a misleading report. |
 | C-04 | BenchmarkRunner | `benchmark/run.ts` | None | `runBenchmark(cases: readonly Case[], detector: Detector): Report` accepts validated cases and a synchronous candidate shaped as `(input: Parameters<typeof redactJSON>[0]) => ReturnType<typeof redactJSON>`. Each call receives a fresh deep copy; after it returns, BenchmarkRunner verifies no observable mutation of that argument, validates the result as JSON, and immediately takes an independent deep snapshot before any subsequent detector call, including calls for later cases. The second call receives a fresh deep copy of the first snapshot. Only the two snapshots are retained, solely for scoring, so later calls cannot change prior observations. Rejects observable mutation or non-JSON results and surfaces detector exceptions with case ID and invocation. The direct entry reads and decodes local JSON case files, passes the combined corpus to Cases for validation, runs the default Redactor, and on a valid run emits exactly one machine-readable JSON report on stdout (counts plus per-case and per-target results by ID) and exits zero, even if cases fail; pass/fail judgment belongs to the gate (A-04). On read, parse, validation, or execution error, including an empty corpus, it emits a diagnostic, exits nonzero, and does not emit a partial report. Importing the module does not run the benchmark. |

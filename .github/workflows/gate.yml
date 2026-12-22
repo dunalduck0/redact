@@ -26,3 +26,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Required PR gate
         run: node checks/gate.ts --base "${{ github.event.pull_request.base.sha }}"
+      - name: Install isolated packaging tools
+        run: npm ci --prefix checks --ignore-scripts --no-audit --no-fund
+      - name: Build and verify the installable archive
+        run: npm run pack:release

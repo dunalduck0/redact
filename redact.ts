@@ -1,5 +1,20 @@
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
+export interface RedactTextOptions {
+  readonly exactSecrets?: readonly string[];
+  readonly maxInputLength?: number;
+}
+
+export interface RedactJSONOptions extends RedactTextOptions {
+  readonly maxDepth?: number;
+}
+
+export class RedactionLimitError extends RangeError {
+  override name = 'RedactionLimitError';
+}
+
+type Span = [number, number];
+
 const MASK = '[REDACTED]';
 
 /** Sensitive name phrases, matched on whole words; only the listed qualifier words may follow them. */
@@ -99,11 +114,8 @@ function schemeAssignmentSpan(source: string, index: number, scheme: string, cre
   return span && span[1] > end ? span : null;
 }
 
-export function redactText(text: string): string {
-  const source = text.replace(PRIVATE_KEY_BLOCK, MASK).replace(PEM_BLOCK, MASK);
+function* textSpans(source: string): Generator<Span> {
   const pattern = new RegExp(TEXT_PATTERN);
-  let result = '';
-  let copied = 0;
   for (let match = pattern.exec(source); match !== null; match = pattern.exec(source)) {
     const { name, scheme, credential, cookie } = match.groups ?? {};
     let start = match.index;
@@ -126,18 +138,169 @@ export function redactText(text: string): string {
         start += scheme.length;
       }
     }
-    result += source.slice(copied, start) + MASK;
-    copied = pattern.lastIndex;
+    yield [start, pattern.lastIndex];
   }
-  return result + source.slice(copied);
 }
 
-export function redactJSON(value: JsonValue): JsonValue {
-  if (typeof value === 'string') return redactText(value);
-  if (Array.isArray(value)) return value.map((item) => redactJSON(item));
-  if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) =>
-      [key, isSensitiveName(key) && !isStatus(key, item) ? MASK : redactJSON(item)]));
+function validateSecrets(secrets: readonly string[] | undefined): readonly string[] {
+  if (secrets === undefined) return [];
+  if (!Array.isArray(secrets)) throw new TypeError('exactSecrets must be an array');
+  const unique = new Set<string>();
+  for (const secret of secrets) {
+    if (typeof secret !== 'string' || secret.length < 4) {
+      throw new TypeError('exactSecrets must contain strings of at least 4 UTF-16 code units');
+    }
+    unique.add(secret);
   }
-  return value;
+  return [...unique];
+}
+
+function literalSpans(text: string, secrets: readonly string[]): Span[] {
+  const spans: Span[] = [];
+  for (const secret of secrets) {
+    let run: Span | undefined;
+    for (let i = text.indexOf(secret); i !== -1; i = text.indexOf(secret, i + 1)) {
+      if (run && i < run[1]) {
+        run[1] = i + secret.length;
+      } else {
+        run = [i, i + secret.length];
+        spans.push(run);
+      }
+    }
+  }
+  return spans;
+}
+
+// Preserve the detector's two PEM passes, mapping boundaries back to the input
+// so a literal can start inside a block and end outside it (or vice versa).
+function addDetectorSpans(text: string, spans: Span[]): void {
+  let source = text;
+  let offsets: number[] | undefined;
+  const original = (i: number): number => offsets ? offsets[i] : i;
+  for (const pattern of [PRIVATE_KEY_BLOCK, PEM_BLOCK]) {
+    const next: number[] = [];
+    let copied = 0;
+    const masked = source.replace(pattern, (block: string, _label: string, start: number) => {
+      spans.push([original(start), original(start + block.length)]);
+      for (let i = copied; i < start; i++) next.push(original(i));
+      for (let i = 0; i < MASK.length; i++) next.push(original(start));
+      copied = start + block.length;
+      return MASK;
+    });
+    if (copied) {
+      for (let i = copied; i <= source.length; i++) next.push(original(i));
+      offsets = next;
+      source = masked;
+    }
+  }
+  for (const [start, end] of textSpans(source)) spans.push([original(start), original(end)]);
+}
+
+function maskSpans(text: string, spans: Iterable<Span>): string {
+  let result = '';
+  let copied = 0;
+  for (const [start, end] of spans) {
+    if (start >= copied) result += text.slice(copied, start) + MASK;
+    copied = Math.max(copied, end);
+  }
+  return result + text.slice(copied);
+}
+
+function redactString(text: string, secrets: readonly string[], key = false): string {
+  if (secrets.length) {
+    const spans = literalSpans(text, secrets);
+    if (spans.length) {
+      if (!key) addDetectorSpans(text, spans);
+      return maskSpans(text, spans.sort(([a], [b]) => a - b));
+    }
+  }
+  if (key) return text;
+  const source = text.replace(PRIVATE_KEY_BLOCK, MASK).replace(PEM_BLOCK, MASK);
+  return maskSpans(source, textSpans(source));
+}
+
+function validateLimit(limit: number | undefined, name: string): number {
+  if (limit === undefined) return Infinity;
+  if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError(`${name} must be a non-negative safe integer`);
+  return limit;
+}
+
+export function redactText(text: string): string;
+export function redactText(text: string, options?: RedactTextOptions): string;
+export function redactText(text: string, options?: RedactTextOptions): string {
+  if (text.length > validateLimit(options?.maxInputLength, 'maxInputLength')) {
+    throw new RedactionLimitError('Input exceeds maxInputLength');
+  }
+  return redactString(text, validateSecrets(options?.exactSecrets));
+}
+
+function checkJSONLimits(root: JsonValue, options: RedactJSONOptions): void {
+  const length = validateLimit(options.maxInputLength, 'maxInputLength');
+  const depth = validateLimit(options.maxDepth, 'maxDepth');
+  if (length === Infinity && depth === Infinity) return;
+
+  let used = 0;
+  function count(text: string): void {
+    used += text.length;
+    if (used > length) throw new RedactionLimitError('Input exceeds maxInputLength');
+  }
+
+  // Keep one iterator per ancestor rather than queueing every sibling.
+  function* children(value: JsonValue, level: number): Generator<JsonValue> {
+    if (Array.isArray(value)) {
+      if (value.length && level >= depth) throw new RedactionLimitError('Input exceeds maxDepth');
+      for (const item of value) yield item;
+    } else if (value !== null && typeof value === 'object') {
+      for (const key in value) {
+        if (!Object.hasOwn(value, key)) continue;
+        if (level >= depth) throw new RedactionLimitError('Input exceeds maxDepth');
+        count(key);
+        yield value[key];
+      }
+    }
+  }
+
+  if (typeof root === 'string') count(root);
+  const stack = [children(root, 0)];
+  while (stack.length) {
+    const next = stack[stack.length - 1].next();
+    if (next.done) stack.pop();
+    else if (typeof next.value === 'string') count(next.value);
+    else if (next.value !== null && typeof next.value === 'object') stack.push(children(next.value, stack.length));
+  }
+}
+
+export function redactJSON(value: JsonValue): JsonValue;
+export function redactJSON(value: JsonValue, options?: RedactJSONOptions): JsonValue;
+export function redactJSON(value: JsonValue, options?: RedactJSONOptions): JsonValue {
+  if (options) checkJSONLimits(value, options);
+  const secrets = validateSecrets(options?.exactSecrets);
+  const pending: (() => void)[] = [];
+  function copy(item: JsonValue): JsonValue {
+    if (typeof item === 'string') return redactString(item, secrets);
+    if (item === null || typeof item !== 'object') return item;
+    if (Array.isArray(item)) {
+      const array: JsonValue[] = [];
+      pending.push(() => {
+        for (const element of item) array.push(copy(element));
+      });
+      return array;
+    }
+    const object: Record<string, JsonValue> = {};
+    pending.push(() => {
+      for (const [key, child] of Object.entries(item)) {
+        const outputKey = redactString(key, secrets, true);
+        if (Object.hasOwn(object, outputKey)) throw new TypeError('Redacted JSON keys collide');
+        // Like Object.fromEntries, define a data property even for "__proto__".
+        Object.defineProperty(object, outputKey, {
+          value: isSensitiveName(key) && !isStatus(key, child) ? MASK : copy(child),
+          enumerable: true, writable: true, configurable: true,
+        });
+      }
+    });
+    return object;
+  }
+  const result = copy(value);
+  while (pending.length) pending.pop()!();
+  return result;
 }

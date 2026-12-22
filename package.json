@@ -1,8 +1,12 @@
 {
   "name": "redact",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
+  "scripts": {
+    "pack:release": "node checks/pack.ts"
+  },
   "engines": {
     "node": "^22.18.0 || >=24.0.0"
   }

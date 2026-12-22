@@ -140,16 +140,44 @@
     "expect": [{ "rule": "A-03", "location": "benchmark/run.ts:1:1", "includes": "'node:' prefix" }]
   },
   "c01-missing-redact-text": {
-    "replace": { "redact.ts": [["export function redactText(", "function redactText("]] },
+    "replace": { "redact.ts": [
+      ["export function redactText(", "function redactText("],
+      ["export function redactText(", "function redactText("],
+      ["export function redactText(", "function redactText("]
+    ] },
     "expect": [{ "rule": "C-01", "location": "redact.ts:1:1", "includes": "missing required export 'redactText'" }]
   },
+  "c01-missing-unary-overload": {
+    "replace": { "redact.ts": [["export function redactText(text: string): string;", ""]] },
+    "expect": [{ "rule": "C-01", "location": "redact.ts:18:1", "includes": "expected unary and options overloads" }]
+  },
+  "c01-missing-implementation": {
+    "replace": { "redact.ts": [["options?: RedactTextOptions): string {", "options?: RedactTextOptions): string; {"]] },
+    "expect": [{ "rule": "C-01", "location": "redact.ts:17:1", "includes": "expected a single implementation with a body" }]
+  },
   "c01-incompatible-redact-json": {
-    "replace": { "redact.ts": [["export function redactJSON(value: JsonValue): JsonValue {", "export function redactJSON(value: unknown): unknown {"]] },
-    "expect": [{ "rule": "C-01", "location": "redact.ts:18:1", "includes": "parameter 1 must be typed JsonValue" }]
+    "replace": { "redact.ts": [["redactJSON(value: JsonValue,", "redactJSON(value: unknown,"]] },
+    "expect": [{ "rule": "C-01", "location": "redact.ts:23:1", "includes": "parameter 1 must be typed JsonValue" }]
   },
   "c01-async-redact-text": {
-    "replace": { "redact.ts": [["export function redactText(text: string): string {", "export async function redactText(text: string): Promise<string> {"]] },
-    "expect": [{ "rule": "C-01", "location": "redact.ts:14:1", "includes": "async-function" }]
+    "replace": { "redact.ts": [["export function redactText(", "export async function redactText("]] },
+    "expect": [{ "rule": "C-01", "location": "redact.ts:17:1", "includes": "async-function" }]
+  },
+  "c01-required-options": {
+    "replace": { "redact.ts": [["options?: RedactTextOptions", "options: RedactTextOptions"]] },
+    "expect": [{ "rule": "C-01", "location": "redact.ts:17:1", "includes": "parameter 2 must be optional" }]
+  },
+  "c01-required-json-options": {
+    "replace": { "redact.ts": [["options?: RedactJSONOptions", "options: RedactJSONOptions"]] },
+    "expect": [{ "rule": "C-01", "location": "redact.ts:23:1", "includes": "parameter 2 must be optional" }]
+  },
+  "c01-error-is-not-a-class": {
+    "replace": { "redact.ts": [["export class RedactionLimitError extends RangeError {}", "export type RedactionLimitError = string;"]] },
+    "expect": [{ "rule": "C-01", "location": "redact.ts:6:1", "includes": "expected a class" }]
+  },
+  "c01-incompatible-options": {
+    "replace": { "redact.ts": [["options?: RedactTextOptions", "options?: string"]] },
+    "expect": [{ "rule": "C-01", "location": "redact.ts:17:1", "includes": "parameter 2 must be typed RedactTextOptions" }]
   },
   "c02-missing-parse-cases": {
     "replace": { "benchmark/cases.ts": [["export function parseCases(", "export function parseCorpus("]] },

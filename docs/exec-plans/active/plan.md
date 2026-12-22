@@ -1,6 +1,6 @@
 # redact execution plan
 
-Status: M-01 through M-05 completed
+Status: M-01 through M-05 completed; M-06 verified locally, pending PR review
 
 **Approval:** The user explicitly approved implementation of the merged design on 2026-12-18. The merged specification governs M-01 through M-03; earlier local drafts are not implementation sources or acceptance evidence.
 
@@ -10,7 +10,7 @@ References: [design](../../design-docs/design.md) and [verification gate](../../
 
 **Bootstrap:** Build the three milestones in order on the same implementation branch. No intermediate milestone may bypass the gate or merge separately while the full benchmark is unavailable.
 
-**Runtime:** Native, erasable TypeScript on Node.js 22.18+ (22.x line) or Node.js 24+; avoid Node.js 23.x. ESM with explicit `.ts` extensions, no build step, and no automatic type-checking. Run commands from the repository root.
+**Runtime:** Native, erasable TypeScript on Node.js 22.18+ (22.x line) or Node.js 24+; avoid Node.js 23.x. ESM with explicit `.ts` extensions; no build or automatic type-checking for source execution. Only the distribution harness requires the locked compiler under `checks/`. Run commands from the repository root.
 
 ## Milestones
 
@@ -48,6 +48,12 @@ References: [design](../../design-docs/design.md) and [verification gate](../../
 - **Depends on:** M-04 and the request to address the deferred redactions locally.
 - **Work:** Extend C-01 for `PGPASSWORD` and final `_token`, `_password`, and `_secret` identifiers in assignments and decoded JSON. Add independent C-02 examples, quote regressions and clean controls without replacing earlier cases.
 - **Done when:** `node checks/architecture.ts` and `node checks/gate.ts` pass against the merged v0.1 base, including the full default benchmark. No publication.
+
+### M-06 — Prepare the v0.2.0 release archive and caller options
+
+- **Depends on:** M-05 and explicit approval for MIT reuse, implementation and a release-preparation PR. Tagging, release creation and uploads are separate.
+- **Work:** Extend C-01 checks before implementing per-call limits and exact literals for text and decoded JSON. Keep the default benchmark and component isolation intact. Build the MIT-licensed ESM and declaration archive outside the component tree and test an isolated install.
+- **Done when:** Architecture and the complete gate pass against main; both PR jobs verify the archive, lock integrity, production-only install, declarations and JavaScript without type stripping. Review all outgoing content and metadata before pushing.
 
 ## Progress log
 
@@ -103,3 +109,6 @@ References: [design](../../design-docs/design.md) and [verification gate](../../
 - 2026-12-22 UTC M-05 STARTED — Local work requested for the deferred reports. Unmodified `f700ba5a42f6af83f2af3dbb8e8651e71eea24f1` covered `49/49` targets, with exact and idempotent output on `20/20` cases and zero false positives. Synthetic probes missed `PGPASSWORD`, `session_token`, `service_api_token`, `db_password` and `app_secret` in both APIs. Plain `password` and `token`, escaped password quotes and unterminated token quotes already passed. Before changing the detector, the expanded corpus covered `51/59` targets: the eight new assignment and field targets failed, while both new quote targets and the clean control passed.
 - 2026-12-22 UTC M-05 DONE (local, Node.js v26.13.0 on Windows) — `node checks/architecture.ts` and `node checks/gate.ts --base f700ba5a42f6af83f2af3dbb8e8651e71eea24f1` passed (six suites, 347/347 tests). The full default `node benchmark/run.ts` retained all 20 previous cases and 49 targets unchanged. Four new cases added ten targets. Coverage `59/59`, false positives `0/24` (clean `0/5`, positive `0/19`), exact output `24/24`, idempotency `24/24`. Quote parsing was unchanged. These results apply only to this local corpus.
 - 2026-12-22 UTC M-05 PR review — Reproduced all six scheme/assignment examples on `560fa75` in text and JSON strings. The new independent case missed those six targets and passed the two padding and quote controls before the fix. After the fix, `node checks/architecture.ts` and `node checks/gate.ts --base origin/main` passed against `f700ba5` (six suites, 359/359 tests). The full default `node benchmark/run.ts` covered `67/67` targets, false positives `0/25` (clean `0/5`, positive `0/20`), exact output and idempotency `25/25` each. All prior cases were retained unchanged.
+- 2026-12-22 UTC M-06 APPROVED — Implementation, MIT licensing and a v0.2.0 GitHub release tarball PR, not merge or publication. Base `127c8467d4b0a8a3c25cb1094065e6e961144730`. Five new text checks failed against the original detector before implementation. The existing compound and escaped-quote rules needed no expansion.
+- 2026-12-22 UTC M-06 EVIDENCE (local, Node.js v24.24.0) — `node checks/architecture.ts` and `node checks/gate.ts --base origin/main` passed (six suites, 372/372 tests). Full default benchmark: 67/67 targets, zero false positives, exact and idempotent output on 25/25 cases. Option checks run separately within the gate. After `npm ci --prefix checks --ignore-scripts --no-audit --no-fund`, two `npm run pack:release` builds produced identical SHA-512 integrity. Both passed clean offline production installs, declaration compilation and ESM execution without type stripping. A separate production install passed 96 synthetic escape and neighbor comparisons, key collision, depth and text limit checks. No release asset was uploaded.
+- 2026-12-22 UTC M-06 PR review — Reproduced repeated literal reads, unnecessary child access during preflight, stack overflow at the accepted depth and strict TypeScript callback errors on `59d156d`. C-01 now requires a unary overload, an options overload and one matching implementation for each Redactor function. After the corrections, `node checks/architecture.ts`, `node checks/gate.ts --base origin/main` (377/377 tests and the full default benchmark) and `npm run pack:release` passed locally on Node.js v26.13.0. A 3,000,000-unit overlapping run and early rejection of a 500,000-element array passed with a 64 MiB old-space limit. The installed fixture compiled and ran both callbacks.
