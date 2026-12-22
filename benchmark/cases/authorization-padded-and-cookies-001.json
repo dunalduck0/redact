@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "authorization-padded-and-cookies-001",
+  "category": "authorization",
+  "input": [
+    "bEaReR\n\tDEMO_A.~/+-==; ok",
+    "__Host-demo_session=DEMO_A==; mode=DEMO_KEEP",
+    "__Host-sample_auth=DEMO_B; Secure"
+  ],
+  "expected": ["bEaReR\n\t[REDACTED]; ok", "__Host-demo_session=[REDACTED]; mode=DEMO_KEEP", "__Host-sample_auth=[REDACTED]; Secure"],
+  "targets": [
+    { "id": "bearer", "kind": "span", "path": [0], "start": 8, "end": 21 },
+    { "id": "session", "kind": "span", "path": [1], "start": 20, "end": 28 },
+    { "id": "auth", "kind": "span", "path": [2], "start": 19, "end": 25 }
+  ]
+}

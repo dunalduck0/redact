@@ -1,16 +1,16 @@
 # redact execution plan
 
-Status: completed
+Status: M-01 through M-03 completed; M-04 in progress
 
 **Approval:** The user explicitly approved implementation of the merged design on 2026-12-18. The merged specification governs M-01 through M-03; earlier local drafts are not implementation sources or acceptance evidence.
 
 References: [design](../../design-docs/design.md) and [verification gate](../../verification.md).
 
-**Goal:** Deliver a standalone synchronous Redactor for text and decoded JSON, with no I/O or corpus dependency. The full benchmark is mandatory for every PR (A-04). This planning-only PR specifies the gate; it does not implement it.
+**Goal:** Deliver a standalone synchronous Redactor for text and decoded JSON, with no I/O or corpus dependency. The full benchmark is mandatory for every PR (A-04).
 
 **Bootstrap:** Build the three milestones in order on the same implementation branch. No intermediate milestone may bypass the gate or merge separately while the full benchmark is unavailable.
 
-**Runtime:** Native, erasable TypeScript on Node.js 22.18+ (22.x line) or Node.js 24+; avoid Node.js 23.x. ESM with explicit `.ts` extensions, no build step, and no automatic type-checking. All commands below run from the repository root and describe executable checks still to be implemented, not completed runs.
+**Runtime:** Native, erasable TypeScript on Node.js 22.18+ (22.x line) or Node.js 24+; avoid Node.js 23.x. ESM with explicit `.ts` extensions, no build step, and no automatic type-checking. Run commands from the repository root.
 
 ## Milestones
 
@@ -36,6 +36,12 @@ References: [design](../../design-docs/design.md) and [verification gate](../../
 - **Owns:** `benchmark/score.ts`, `benchmark/run.ts`, `checks/score.test.ts`, and `checks/run.test.ts`.
 - **Work:** Implement C-03 and C-04 and activate A-02 against BenchmarkRunner and its direct entry. Register both suites in the gate and require all component files and live contract suites. Exercise BenchmarkRunner with the default Redactor and synthetic alternate detectors, including the reused-nested-output snapshot regression, and feed that detector's report through the A-04 gate evaluation to confirm it fails; assert denominator arithmetic and every negative Scorer case in verification. Integrate the live A-04 benchmark stage so `node checks/gate.ts` runs the full checked-in corpus with the default Redactor on every PR, without path filters or opt-outs. Publish no performance claims.
 - **Done when:** All verification cases succeed, including `node --test checks/score.test.ts` and `node --test checks/run.test.ts`; `node benchmark/run.ts` emits one report with counts and no execution errors; a malformed corpus or invalid detector fails without a report. `node checks/architecture.ts` and `node checks/gate.ts` are green, including the full benchmark stage with every target covered, zero false positives, and exact, idempotent output on every case; an automated PR gate run of `node checks/gate.ts` records the same result.
+
+### M-04 — Expand credential coverage and prepare the v0.1 source release
+
+- **Depends on:** M-03 and explicit approval of the new patterns.
+- **Work:** Extend C-01 and independently label additional C-02 cases. Preserve all earlier benchmark fixtures, contracts, gate criteria, and component boundaries. Document the detection limits and private source-only package.
+- **Done when:** Architecture and the full local gate pass against both the prior implementation and the PR base, the release history is reviewed, and the release PR passes both hosted gate jobs. No npm publication, tag, or merge.
 
 ## Progress log
 
@@ -84,3 +90,6 @@ References: [design](../../design-docs/design.md) and [verification gate](../../
   - `node benchmark/run.ts` exited 0 with one JSON report: 14 cases (3 clean, 11 positive) and 21 individually labeled targets; coverage `21/21`, false positives `0/14` (clean `0/3`, positive `0/11`), exact output `14/14`, and idempotency `14/14`. These figures describe only the checked-in corpus.
   - `node checks/architecture.ts` passed. Both `node checks/gate.ts` (base `HEAD`) and the local automated PR-equivalent `node checks/gate.ts --base eeb478b165f29111691328e1c382892c85dd1fbd` with `GITHUB_ACTIONS=true` exited 0: runtime, workflow definition, live architecture, registry (6 suites, 0 pending), all 318 tests, and the full default-detector A-04 benchmark passed. The supplied PR base resolves locally and has no corpus; this is not a hosted run.
 - 2026-12-18 M-03 DONE — gate: pass (plain and local automated PR-equivalent) — verified: A-01..A-04, C-01..C-04 — commands: `node checks/architecture.ts`, `node --test checks/score.test.ts`, `node --test checks/run.test.ts`, `node benchmark/run.ts`, `node checks/gate.ts`, and `node checks/gate.ts --base eeb478b165f29111691328e1c382892c85dd1fbd` with `GITHUB_ACTIONS=true` — notes: DECISION and measured results above; local plan complete, hosted results unobserved.
+- 2026-12-21 M-04 APPROVED — Explicit approval covers all complete matching uppercase PEM blocks, including moving the `PUBLIC KEY` unit assertion from clean to positive. Retain incomplete private-key protection. Add GitHub token boundaries, case-insensitive Bearer with the eight-character minimum, the eight assignment/field names with the bare `code` HTTP status exception, and the generic host-cookie shape. The subsequent release request authorizes one v0.1 PR using the full benchmark as its gate.
+- M-04 STARTED — Confirmed the original implementation candidate `db5d446870d81b89d2e183e7a8a1f7495a940ba2` before edits. The original gate passed. The new independently authored corpus validated before implementation; the initial targeted run against the original detector failed 13 new behavior checks.
+- M-04 EVIDENCE (local, Node.js v26.13.0 on Windows) — The three release-history implementation trees are identical to the original M-01, M-02, and M-03 trees. `node checks/architecture.ts`, `node checks/gate.ts --base db5d446870d81b89d2e183e7a8a1f7495a940ba2`, and the local automated PR-equivalent `node checks/gate.ts --base eeb478b165f29111691328e1c382892c85dd1fbd` with `GITHUB_ACTIONS=true` passed (six suites, 341/341 tests). The full default `node benchmark/run.ts` retained all 14 previous cases and 21 targets unchanged and added six cases and 28 targets: coverage `49/49`, false positives `0/20` (clean `0/4`, positive `0/16`), exact output `20/20`, idempotency `20/20`. These are corpus results only, not hosted CI evidence or general detection guarantees.

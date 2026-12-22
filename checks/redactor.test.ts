@@ -59,6 +59,23 @@ const TEXT_CASES: readonly (readonly [string, string, string])[] = [
   ['private key block with surrounding text', `loaded:\n${PEM}\ndone`, 'loaded:\n[REDACTED]\ndone'],
   ['typed private key block', 'a -----BEGIN RSA PRIVATE KEY-----\nDEMO_RSA\n-----END RSA PRIVATE KEY----- b', 'a [REDACTED] b'],
   ['unterminated private key block', 'x -----BEGIN PRIVATE KEY-----\nDEMO_TRUNCATED', 'x [REDACTED]'],
+  ['public key block', '-----BEGIN PUBLIC KEY-----\nDEMO_PUBLIC\n-----END PUBLIC KEY-----', MASK],
+  ['matching PEM labels and multiple blocks', 'a -----BEGIN DEMO  BLOCK-----\r\nDEMO_A\r\nDEMO_B\r\n-----END DEMO  BLOCK----- b -----BEGIN CERTIFICATE-----\nDEMO_C\n-----END CERTIFICATE----- c', 'a [REDACTED] b [REDACTED] c'],
+  ['mismatched private key end masks through EOF', 'a -----BEGIN EC PRIVATE KEY-----\nDEMO_A\n-----END PRIVATE KEY----- b', 'a [REDACTED]'],
+  ['spaced incomplete private key', '-----BEGIN EC  PRIVATE KEY-----\nDEMO_A', MASK],
+  ['whole GitHub tokens beside punctuation', '(ghp_DEMODEMODEMODEMO), github_pat_DEMO_DEMO_DEMO_DEMO_!', '([REDACTED]), [REDACTED]!'],
+  ['arbitrary Bearer case, whitespace, alphabet and padding', 'bEaReR\n\tDEMO_A.~/+-==; BEARER  DEMO_NEXT', 'bEaReR\n\t[REDACTED]; BEARER  [REDACTED]'],
+  ['lowercase Bearer payload at minimum length', 'Bearer demodemo', 'Bearer [REDACTED]'],
+  ['mixed-case scheme in assignments', `token=bEaReR\tDEMO_A; "authorization":"BEARER DEMO_B"`, `token=bEaReR\t[REDACTED]; "authorization":"BEARER [REDACTED]"`],
+  ['assignment is not a padded scheme token', 'Bearer password=DEMO_P', 'Bearer password=[REDACTED]'],
+  ['multiline separator in serialized JSON', '{"password":\n "DEMO_A"}', '{"password":\n "[REDACTED]"}'],
+  ['bounded key names and neighboring data', 'refresh_token=DEMO_R&device_code=DEMO_D&user_code=DEMO_U; client_secret: DEMO_C, token=DEMO_T password=DEMO_P code=DEMO_K tokenCount=1', 'refresh_token=[REDACTED]&device_code=[REDACTED]&user_code=[REDACTED]; client_secret: [REDACTED], token=[REDACTED] password=[REDACTED] code=[REDACTED] tokenCount=1'],
+  ['escaped quote and backslash pairs', String.raw`"password": "DEMO_\"A\\", 'token'='DEMO_\'B' ok=1`, `"password": "[REDACTED]", 'token'='[REDACTED]' ok=1`],
+  ['escaped serialized quotes', String.raw`{\"client_secret\":\"DEMO_A\\\"B\",\"ok\":true}`, String.raw`{\"client_secret\":\"[REDACTED]\",\"ok\":true}`],
+  ['unterminated value through EOF', 'password="DEMO_A\\" DEMO_B\nDEMO_C\\', 'password="[REDACTED]'],
+  ['bare code status exception is narrow', 'code=99 code=600 code=1234 user_code=200 code="DEMO_C"', 'code=[REDACTED] code=[REDACTED] code=[REDACTED] user_code=[REDACTED] code="[REDACTED]"'],
+  ['host cookie values stop before following cookies', 'Cookie: __Host-demo_session=DEMO_A&DEMO_B==; mode=DEMO_KEEP; __Host-sample_auth=DEMO_C; Secure', 'Cookie: __Host-demo_session=[REDACTED]; mode=DEMO_KEEP; __Host-sample_auth=[REDACTED]; Secure'],
+  ['quoted cookie and surrounding serialized text', '__Host-demo_session="DEMO_A"; {"note":"__Host-demo_auth=DEMO_B"}', '__Host-demo_session="[REDACTED]"; {"note":"__Host-demo_auth=[REDACTED]"}'],
   ['quoted assignments keep quotes and scheme', `accessTokenValue="DEMO_DOUBLE" authorizationHeader='Bearer DEMO_SINGLE' tokenCount="2"`, `accessTokenValue="[REDACTED]" authorizationHeader='Bearer [REDACTED]' tokenCount="2"`],
   ['unquoted assignment keeps scheme', 'Authorization: Basic DEMO_BASIC_VALUE\nnext', 'Authorization: Basic [REDACTED]\nnext'],
   ['delimiters are preserved', 'a=1&accessTokenValue=DEMO_A&b=2,accessTokenValue = DEMO_B,\taccessTokenValue:DEMO_C)', 'a=1&accessTokenValue=[REDACTED]&b=2,accessTokenValue = [REDACTED],\taccessTokenValue:[REDACTED])'],
@@ -75,7 +92,12 @@ const NEAR_MISSES: readonly string[] = [
   'tokenCount=2; accessTokenCount=4; privateKeyPemLength=3; authorizationHeaderCount=1',
   'the Bearer of good news; Basic plan; Bearer short1',
   'keyPrivate=DEMO_SWAPPED tokenAccess=DEMO_SWAPPED privateKeys=2',
-  '-----BEGIN PUBLIC KEY-----\nDEMO_PUBLIC\n-----END PUBLIC KEY-----',
+  '-----BEGIN DEMO BLOCK-----\nDEMO_BODY\n-----END OTHER BLOCK-----',
+  '-----BEGIN demo-----\nDEMO_BODY\n-----END demo-----',
+  'ghp_DEMODEMODEMODEM github_pat_DEMO_DEMO_DEMO_DEMO xghp_DEMODEMODEMODEMO gho_DEMODEMODEMODEMO_ ghx_DEMODEMODEMODEMO',
+  'BEARER DEMO_A; Basic demodemo; notBearer DEMO_NEXT',
+  'code=100 code: 599 "code":"404" status_code=DEMO_OK errorCode=DEMO_OK passWordCount=1 token_type=DEMO_OK',
+  '__Host-demo_BAD=DEMO_A; __Host-demo_a2=DEMO_B; __host-demo_session=DEMO_C; other__Host-demo_auth=DEMO_D',
   'plain DEMO_TEXT with no credentials',
 ];
 
@@ -96,6 +118,18 @@ describe('C-01 redactText', () => {
 });
 
 describe('C-01 redactJSON', () => {
+  test('new exact names mask whole values without broadening code or token suffixes', () => {
+    checkRedaction(redactJSON, {
+      refresh_token: ['DEMO_A'], device_code: 200, user_code: null, client_secret: { nested: 'DEMO_B' },
+      password: false, TOKEN: 'DEMO_C', code: 'DEMO_D', statusCode: 'DEMO_OK', tokenCount: 1,
+      statuses: [{ code: 200 }, { code: '404' }, { code: 600 }],
+    }, {
+      refresh_token: MASK, device_code: MASK, user_code: MASK, client_secret: MASK,
+      password: MASK, TOKEN: MASK, code: MASK, statusCode: 'DEMO_OK', tokenCount: 1,
+      statuses: [{ code: 200 }, { code: '404' }, { code: MASK }],
+    });
+  });
+
   test('design tree: whole-field regressions with harmless neighbors', () => checkRedaction(redactJSON, DESIGN_TREE, DESIGN_TREE_EXPECTED));
 
   test('root string is redacted like redactText', () => {

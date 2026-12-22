@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "access-token-github-001",
+  "category": "access-token",
+  "input": [
+    "(ghp_DEMODEMODEMODEMO)",
+    "gho_DEMODEMODEMODEMO1",
+    "ghu_DEMODEMODEMODEMO",
+    "ghs_DEMODEMODEMODEMO",
+    "ghr_DEMODEMODEMODEMO",
+    "github_pat_DEMO_DEMO_DEMO_DEMO_!"
+  ],
+  "expected": ["([REDACTED])", "[REDACTED]", "[REDACTED]", "[REDACTED]", "[REDACTED]", "[REDACTED]!"],
+  "targets": [
+    { "id": "personal", "kind": "span", "path": [0], "start": 1, "end": 21 },
+    { "id": "oauth", "kind": "span", "path": [1], "start": 0, "end": 21 },
+    { "id": "user", "kind": "span", "path": [2], "start": 0, "end": 20 },
+    { "id": "installation", "kind": "span", "path": [3], "start": 0, "end": 20 },
+    { "id": "refresh", "kind": "span", "path": [4], "start": 0, "end": 20 },
+    { "id": "fine-grained", "kind": "span", "path": [5], "start": 0, "end": 31 }
+  ]
+}
