@@ -6,6 +6,6 @@ The benchmark uses versioned, independently labeled JSON cases. BenchmarkRunner 
 
 The benchmark is mandatory for every PR, including documentation-only changes. Outside the component graph, `node checks/gate.ts` runs `node benchmark/run.ts` with the default Redactor against the entire corpus. Any regression or incomplete run blocks merging (A-04).
 
-The project uses native, erasable ESM TypeScript on Node.js 22.18+ (22.x line) or 24+ without a build step.
+Source and the benchmark use native, erasable ESM TypeScript on Node.js 22.18+ (22.x line) or 24+ without a build step. Only the distribution harness under `checks/` uses a pinned development compiler. It stages the Redactor alone as ESM JavaScript and declarations outside the source tree, then verifies the actual npm tarball. No compiler or TypeScript loader is required by installed consumers.
 
 See the [design](docs/design-docs/design.md) for boundaries and data flow, the [verification specification](docs/verification.md) for checks, and the [active plan](docs/exec-plans/active/plan.md) for execution and enforcement evidence.

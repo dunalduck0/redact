@@ -1,0 +1,15 @@
+import { redactJSON, redactText, RedactionLimitError, type JsonValue, type RedactTextOptions, type RedactJSONOptions } from 'redact';
+
+const options: RedactTextOptions = { exactSecrets: ['DEMO_ADEMO_A'], maxInputLength: 16_384 };
+const text: string = redactText('DEMO_ADEMO_ADEMO_A PGPASSWORD=DEMO_B; tokenCount=2', options);
+if (text !== '[REDACTED] PGPASSWORD=[REDACTED]; tokenCount=2') throw new Error('Incorrect literal or assignment');
+if (redactText('Bearer DEMO_HEADER') !== 'Bearer [REDACTED]') throw new Error('Incorrect default behavior');
+const jsonOptions: RedactJSONOptions = { ...options, maxDepth: 1 };
+const value: JsonValue = redactJSON({ service_api_token: 'DEMO_C', DEMO_ADEMO_A: 'DEMO_ADEMO_A', tokenCount: 2 }, jsonOptions);
+if (JSON.stringify(value) !== '{"service_api_token":"[REDACTED]","[REDACTED]":"[REDACTED]","tokenCount":2}') throw new Error('Incorrect JSON');
+try {
+  redactText('DEMO_A'.padEnd(16_385, 'A'), options);
+  throw new Error('Missing length error');
+} catch (error) {
+  if (!(error instanceof RedactionLimitError && error.message === 'Input exceeds maxInputLength')) throw error;
+}

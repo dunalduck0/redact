@@ -191,18 +191,21 @@ function lintContract(component: Component, info: ModuleInfo, firstLine: string)
 }
 
 function expectedSignature(expected: ExpectedExport): string {
+  if (expected.kind === 'class') return `'export class ${expected.name}'`;
   if (expected.kind === 'type') {
     return expected.typeText
       ? `'export type ${expected.name} = ${expected.typeText[0]}'`
       : `'export type ${expected.name} = ...' or 'export interface ${expected.name} { ... }'`;
   }
-  const params = (expected.params ?? []).map((accepted, index) => `p${index}: ${accepted[0]}`).join(', ');
+  const params = (expected.params ?? []).map((accepted, index, all) =>
+    `p${index}${expected.optionalLast && index === all.length - 1 ? '?' : ''}: ${accepted[0]}`).join(', ');
   return `'export function ${expected.name}(${params}): ${(expected.returns ?? [])[0]}' (synchronous, non-generic, single declaration)`;
 }
 
 function exportProblem(expected: ExpectedExport, found: readonly ExportRecord[]): string | null {
   if (found.length > 1) return 'declared more than once (overloads are not allowed)';
   const record = found[0] as ExportRecord;
+  if (expected.kind === 'class') return record.kind === 'class' ? null : 'expected a class';
   if (expected.kind === 'type') {
     if (record.kind !== 'type' && record.kind !== 'interface') return 'expected a type alias or interface';
     if (record.typeParameters) return 'expected no type parameters';
@@ -220,7 +223,10 @@ function exportProblem(expected: ExpectedExport, found: readonly ExportRecord[])
   const accepted = expected.params ?? [];
   if (params.length !== accepted.length) return `expected ${accepted.length} parameter(s), found ${params.length}`;
   for (const [index, param] of params.entries()) {
-    if (param.rest || param.optional) return `parameter ${index + 1} must be required and not a rest parameter`;
+    const optional = expected.optionalLast === true && index === accepted.length - 1;
+    if (param.rest || param.optional !== optional) {
+      return `parameter ${index + 1} must be ${optional ? 'optional' : 'required'} and not a rest parameter`;
+    }
     if (param.type === null || !(accepted[index] as readonly string[]).includes(param.type)) {
       return `parameter ${index + 1} must be typed ${(accepted[index] as readonly string[]).join(' or ')}`;
     }

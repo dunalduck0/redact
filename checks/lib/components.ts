@@ -9,9 +9,10 @@ export interface Edge {
 
 export interface ExpectedExport {
   readonly name: string;
-  readonly kind: 'function' | 'type';
+  readonly kind: 'function' | 'type' | 'class';
   /** Accepted normalized type spellings per parameter (functions only). */
   readonly params?: readonly (readonly string[])[];
+  readonly optionalLast?: boolean;
   /** Accepted normalized return types (functions only). */
   readonly returns?: readonly string[];
   /** Accepted normalized type alias bodies (types only); absent means any body. */
@@ -34,8 +35,11 @@ export const COMPONENTS: readonly Component[] = [
     contract: 'C-01', name: 'Redactor', path: 'redact.ts', milestone: 'M-02', edges: [],
     exports: [
       { name: 'JsonValue', kind: 'type' },
-      { name: 'redactText', kind: 'function', params: [['string']], returns: ['string'] },
-      { name: 'redactJSON', kind: 'function', params: [['JsonValue']], returns: ['JsonValue'] },
+      { name: 'RedactTextOptions', kind: 'type' },
+      { name: 'RedactJSONOptions', kind: 'type' },
+      { name: 'RedactionLimitError', kind: 'class' },
+      { name: 'redactText', kind: 'function', params: [['string'], ['RedactTextOptions']], optionalLast: true, returns: ['string'] },
+      { name: 'redactJSON', kind: 'function', params: [['JsonValue'], ['RedactJSONOptions']], optionalLast: true, returns: ['JsonValue'] },
     ],
   },
   {

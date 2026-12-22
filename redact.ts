@@ -1,5 +1,20 @@
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
+export interface RedactTextOptions {
+  readonly exactSecrets?: readonly string[];
+  readonly maxInputLength?: number;
+}
+
+export interface RedactJSONOptions extends RedactTextOptions {
+  readonly maxDepth?: number;
+}
+
+export class RedactionLimitError extends RangeError {
+  override name = 'RedactionLimitError';
+}
+
+type Span = [number, number];
+
 const MASK = '[REDACTED]';
 
 /** Sensitive name phrases, matched on whole words; only the listed qualifier words may follow them. */
@@ -99,11 +114,8 @@ function schemeAssignmentSpan(source: string, index: number, scheme: string, cre
   return span && span[1] > end ? span : null;
 }
 
-export function redactText(text: string): string {
-  const source = text.replace(PRIVATE_KEY_BLOCK, MASK).replace(PEM_BLOCK, MASK);
+function* textSpans(source: string): Generator<Span> {
   const pattern = new RegExp(TEXT_PATTERN);
-  let result = '';
-  let copied = 0;
   for (let match = pattern.exec(source); match !== null; match = pattern.exec(source)) {
     const { name, scheme, credential, cookie } = match.groups ?? {};
     let start = match.index;
@@ -126,18 +138,132 @@ export function redactText(text: string): string {
         start += scheme.length;
       }
     }
-    result += source.slice(copied, start) + MASK;
-    copied = pattern.lastIndex;
+    yield [start, pattern.lastIndex];
   }
-  return result + source.slice(copied);
 }
 
-export function redactJSON(value: JsonValue): JsonValue {
-  if (typeof value === 'string') return redactText(value);
-  if (Array.isArray(value)) return value.map((item) => redactJSON(item));
+function validateSecrets(secrets: readonly string[] | undefined): readonly string[] {
+  if (secrets === undefined) return [];
+  if (!Array.isArray(secrets)) throw new TypeError('exactSecrets must be an array');
+  for (const secret of secrets) {
+    if (typeof secret !== 'string' || secret.length < 4) {
+      throw new TypeError('exactSecrets must contain strings of at least 4 UTF-16 code units');
+    }
+  }
+  return [...new Set(secrets)];
+}
+
+function literalSpans(text: string, secrets: readonly string[]): Span[] {
+  const ends = new Map<number, number>();
+  for (const secret of secrets) {
+    for (let i = text.indexOf(secret); i !== -1; i = text.indexOf(secret, i + 1)) {
+      ends.set(i, Math.max(ends.get(i) ?? 0, i + secret.length));
+    }
+  }
+  return [...ends];
+}
+
+// Preserve the detector's two PEM passes, mapping boundaries back to the input
+// so a literal can start inside a block and end outside it (or vice versa).
+function addDetectorSpans(text: string, spans: Span[]): void {
+  let source = text;
+  let offsets: number[] | undefined;
+  const original = (i: number): number => offsets ? offsets[i] : i;
+  for (const pattern of [PRIVATE_KEY_BLOCK, PEM_BLOCK]) {
+    const next: number[] = [];
+    let copied = 0;
+    const masked = source.replace(pattern, (block: string, _label: string, start: number) => {
+      spans.push([original(start), original(start + block.length)]);
+      for (let i = copied; i < start; i++) next.push(original(i));
+      for (let i = 0; i < MASK.length; i++) next.push(original(start));
+      copied = start + block.length;
+      return MASK;
+    });
+    if (copied) {
+      for (let i = copied; i <= source.length; i++) next.push(original(i));
+      offsets = next;
+      source = masked;
+    }
+  }
+  for (const [start, end] of textSpans(source)) spans.push([original(start), original(end)]);
+}
+
+function maskSpans(text: string, spans: Iterable<Span>): string {
+  let result = '';
+  let copied = 0;
+  for (const [start, end] of spans) {
+    if (start >= copied) result += text.slice(copied, start) + MASK;
+    copied = Math.max(copied, end);
+  }
+  return result + text.slice(copied);
+}
+
+function redactString(text: string, secrets: readonly string[], key = false): string {
+  if (secrets.length) {
+    const spans = literalSpans(text, secrets);
+    if (spans.length) {
+      if (!key) addDetectorSpans(text, spans);
+      return maskSpans(text, spans.sort(([a], [b]) => a - b));
+    }
+  }
+  if (key) return text;
+  const source = text.replace(PRIVATE_KEY_BLOCK, MASK).replace(PEM_BLOCK, MASK);
+  return maskSpans(source, textSpans(source));
+}
+
+function validateLimit(limit: number | undefined, name: string): number {
+  if (limit === undefined) return Infinity;
+  if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError(`${name} must be a non-negative safe integer`);
+  return limit;
+}
+
+export function redactText(text: string, options?: RedactTextOptions): string {
+  if (text.length > validateLimit(options?.maxInputLength, 'maxInputLength')) {
+    throw new RedactionLimitError('Input exceeds maxInputLength');
+  }
+  return redactString(text, validateSecrets(options?.exactSecrets));
+}
+
+function checkJSONLimits(root: JsonValue, options: RedactJSONOptions): void {
+  const length = validateLimit(options.maxInputLength, 'maxInputLength');
+  const depth = validateLimit(options.maxDepth, 'maxDepth');
+  if (length === Infinity && depth === Infinity) return;
+
+  // Preflight the original tree, even below fields that will be masked whole.
+  const stack: [JsonValue, number][] = [[root, 0]];
+  let used = 0;
+  while (stack.length) {
+    const [value, level] = stack.pop()!;
+    if (level > depth) throw new RedactionLimitError('Input exceeds maxDepth');
+    if (typeof value === 'string') used += value.length;
+    else if (Array.isArray(value)) {
+      for (const item of value) stack.push([item, level + 1]);
+    } else if (value !== null && typeof value === 'object') {
+      for (const [key, item] of Object.entries(value)) {
+        used += key.length;
+        stack.push([item, level + 1]);
+      }
+    }
+    if (used > length) throw new RedactionLimitError('Input exceeds maxInputLength');
+  }
+}
+
+function redactValue(value: JsonValue, secrets: readonly string[]): JsonValue {
+  if (typeof value === 'string') return redactString(value, secrets);
+  if (Array.isArray(value)) return value.map((item) => redactValue(item, secrets));
   if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) =>
-      [key, isSensitiveName(key) && !isStatus(key, item) ? MASK : redactJSON(item)]));
+    const keys = secrets.length ? new Set<string>() : undefined;
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => {
+      const outputKey = redactString(key, secrets, true);
+      if (keys?.has(outputKey)) throw new TypeError('Redacted JSON keys collide');
+      keys?.add(outputKey);
+      return [outputKey, isSensitiveName(key) && !isStatus(key, item) ? MASK : redactValue(item, secrets)];
+    }));
   }
   return value;
+}
+
+export function redactJSON(value: JsonValue, options?: RedactJSONOptions): JsonValue {
+  if (options) checkJSONLimits(value, options);
+  return redactValue(value, validateSecrets(options?.exactSecrets));
 }

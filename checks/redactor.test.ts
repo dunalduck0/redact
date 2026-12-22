@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { deepCopy, jsonProblem } from './lib/json.ts';
-import { redactJSON, redactText, type JsonValue } from '../redact.ts';
+import { redactJSON, redactText, RedactionLimitError, type JsonValue } from '../redact.ts';
 
 const MASK = '[REDACTED]';
 type Redact = (value: JsonValue) => JsonValue;
@@ -134,7 +134,111 @@ describe('C-01 redactText', () => {
   });
 });
 
+describe('C-01 redactText options', () => {
+  test('literal matches include punctuation, adjacent repeats, duplicates and overlaps in either order', () => {
+    const input = 'DEMO_.*$DEMO_.*$ DEMO_ADEMO_ADEMO_A DEMO_X; tokenCount=2';
+    const exactSecrets = ['DEMO_.*$', 'DEMO_ADEMO_A', 'DEMO_A', 'DEMO_.*$'];
+    for (const list of [exactSecrets, exactSecrets.toReversed()]) {
+      assert.equal(redactText(input, { exactSecrets: Object.freeze(list) }),
+        `${MASK}${MASK} ${MASK} DEMO_X; tokenCount=2`);
+    }
+    assert.equal(redactText('DEMO_ADEMO_BDEMO_C', { exactSecrets: ['DEMO_ADEMO_B', 'DEMO_BDEMO_C'] }), MASK);
+  });
+
+  test('literal spans cannot interrupt or leave fragments beside detector matches', () => {
+    const input = 'DEMO_A password=DEMO_B; Bearer DEMO_HEADER; service_api_token=DEMO_C; tokenCount=2';
+    const exactSecrets = ['DEMO_A password=DEMO_', 'DEMO_HE', 'DEMO_C;'];
+    assert.equal(redactText(input, { exactSecrets }), `${MASK}; Bearer ${MASK}; service_api_token=${MASK} tokenCount=2`);
+    assert.equal(redactText(input, { exactSecrets: [] }), redactText(input));
+    assert.equal(redactText('DEMO_A'), 'DEMO_A');
+  });
+
+  test('literal matches use original offsets across private and public PEM replacements', () => {
+    const start = '-----BEGIN PUBLIC KEY-----';
+    const text = `DEMO_A${PEM} DEMO_B${start}\nDEMO_C\n-----END PUBLIC KEY----- DEMO_D password=DEMO_E`;
+    const exactSecrets = ['DEMO_A-----BEGIN', `DEMO_B${start}`, 'DEMO_D'];
+    assert.equal(redactText(text, { exactSecrets }), `${MASK} ${MASK} ${MASK} password=${MASK}`);
+  });
+
+  test('UTF-16 limit is inclusive, opt-in and enforced before consulting literals', () => {
+    const boundary = 'DEMO_'.padEnd(16_382, 'A') + '\u{1F600}';
+    const options = { maxInputLength: 16_384 };
+    assert.equal(redactText(boundary, options), boundary);
+    assert.equal(redactText(boundary + 'A'), boundary + 'A');
+    assert.equal(redactText('', { maxInputLength: 0 }), '');
+    assert.throws(() => redactText(boundary + 'A', {
+      ...options,
+      get exactSecrets(): string[] { throw new Error('unexpected literal access'); },
+    }), { name: 'RedactionLimitError', message: 'Input exceeds maxInputLength' });
+    assert.throws(() => redactText('password=DEMO_A', { maxInputLength: 1 }), RedactionLimitError);
+  });
+
+  test('invalid options fail without interpolating values', () => {
+    for (const maxInputLength of [-1, 0.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      assert.throws(() => redactText('DEMO_A', { maxInputLength }), {
+        name: 'RangeError', message: 'maxInputLength must be a non-negative safe integer',
+      });
+    }
+    for (const short of ['', 'DEMO_A'.slice(0, 3)]) {
+      const options = { exactSecrets: ['DEMO_A', short] };
+      const error = { name: 'TypeError', message: 'exactSecrets must contain strings of at least 4 UTF-16 code units' };
+      assert.throws(() => redactText('DEMO_A', options), error);
+      assert.throws(() => redactJSON(null, options), error);
+    }
+    assert.equal(redactText('DEMO_A', { exactSecrets: ['DEMO_A'.slice(0, 4)] }), `${MASK}_A`);
+  });
+
+  test('escaped values in serialized text and decoded fields keep the neighboring counter', () => {
+    for (const key of ['PGPASSWORD', 'session_token', 'db_password', 'service_api_secret']) {
+      for (const value of ['DEMO_A"DEMO_B', 'DEMO_A\\', 'DEMO_A\nDEMO_B', 'DEMO_A\\nDEMO_B']) {
+        const input = { [key]: value, tokenCount: 2 };
+        const expected = { [key]: MASK, tokenCount: 2 };
+        checkRedaction(redactJSON, input, expected);
+        for (const serialize of [JSON.stringify, (v: JsonValue) => JSON.stringify(JSON.stringify(v))]) {
+          const text = serialize(input);
+          assert.equal(redactText(text), serialize(expected));
+          assert.equal(redactText(text, { exactSecrets: ['DEMO_A'], maxInputLength: 16_384 }), serialize(expected));
+        }
+      }
+    }
+  });
+});
+
 describe('C-01 redactJSON', () => {
+  test('exact keys and values are masked, but original names determine field sensitivity', () => {
+    const options = { exactSecrets: ['DEMO_A', 'DEMO_B', 'DEMO_ADEMO_A'] };
+    checkRedaction((value) => redactJSON(value, options), {
+      DEMO_A_password: { nested: 'DEMO_KEEP' }, DEMO_B_key: ['DEMO_ADEMO_ADEMO_A', 'DEMO_B; Bearer DEMO_HEADER'],
+      label: 'DEMO_KEEP', tokenCount: 2,
+    }, {
+      '[REDACTED]_password': MASK, '[REDACTED]_key': [MASK, `${MASK}; Bearer ${MASK}`],
+      label: 'DEMO_KEEP', tokenCount: 2,
+    });
+    assert.equal(redactJSON('DEMO_A', options), MASK);
+  });
+
+  test('key collisions fail without disclosing either key or overwriting an existing marker', () => {
+    for (const other of ['DEMO_B', MASK]) {
+      assert.throws(() => redactJSON([{ DEMO_A: 1, [other]: 2 }], { exactSecrets: ['DEMO_A', 'DEMO_B'] }),
+        { name: 'TypeError', message: 'Redacted JSON keys collide' });
+    }
+  });
+
+  test('aggregate length includes keys and original masked subtrees; depth counts edges from the root', () => {
+    const value = { password: ['DEMO_A\u{1F600}'], tokenCount: 2 };
+    const maxInputLength = 'passwordtokenCountDEMO_A\u{1F600}'.length;
+    assert.deepEqual(redactJSON(value, { maxInputLength, maxDepth: 2 }), { password: MASK, tokenCount: 2 });
+    assert.throws(() => redactJSON(value, { maxInputLength: maxInputLength - 1, exactSecrets: [''] }),
+      { name: 'RedactionLimitError', message: 'Input exceeds maxInputLength' });
+    assert.throws(() => redactJSON(value, { maxDepth: 1 }), { name: 'RedactionLimitError', message: 'Input exceeds maxDepth' });
+    assert.equal(redactJSON(null, { maxDepth: 0, maxInputLength: 0 }), null);
+    assert.throws(() => redactJSON([null], { maxDepth: 0 }), RedactionLimitError);
+    assert.throws(() => redactJSON(null, { maxDepth: -1 }), { name: 'RangeError' });
+    let nested: JsonValue = null;
+    for (let i = 0; i < 20_000; i++) nested = [nested];
+    assert.throws(() => redactJSON(nested, { maxDepth: 100 }), RedactionLimitError);
+  });
+
   test('environment and compound fields mask whole values but preserve unrelated keys', () => {
     checkRedaction(redactJSON, {
       pgpassword: 'DEMO_A', SESSION_TOKEN: ['DEMO_B'], db_password: { nested: 'DEMO_C' }, service_api_secret: null,

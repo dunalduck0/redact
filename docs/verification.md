@@ -4,7 +4,7 @@ See the [design](design-docs/design.md) for rule and contract definitions. See t
 
 ## Runtime
 
-Checks and the benchmark run directly as native, erasable TypeScript on Node.js 22.18+ (22.x line) or Node.js 24+; avoid Node.js 23.x. Source is ESM with explicit `.ts` extensions on relative imports. There is no build step, and Node does not type-check: it only strips erasable type syntax, so type-only constructs must remain erasable.
+Checks and the benchmark run directly as native, erasable TypeScript on Node.js 22.18+ (22.x line) or Node.js 24+; avoid Node.js 23.x. Source is ESM with explicit `.ts` extensions on relative imports. Node only strips erasable type syntax. Building and type-checking the distribution is separate from running the source gate.
 
 ## Commands
 
@@ -24,6 +24,8 @@ node benchmark/run.ts
 
 The full benchmark is mandatory for every PR, with no path filters or opt-outs. Run `node checks/architecture.ts` and `node checks/gate.ts` on every subsequent milestone commit and PR. The gate runs the architecture check, all registered suites, and `node benchmark/run.ts` on the full checked-in corpus with the default Redactor. Incremental checks and alternate detectors cannot substitute for the [required run](design-docs/design.md#required-pr-gate).
 
+Each PR job also runs `npm ci --prefix checks --ignore-scripts --no-audit --no-fund` and `npm run pack:release`. Only `checks/` installs the locked compiler. Verify the archive contains exactly the manifest, MIT license, README, compiled ESM and declarations. Check npm's integrity against the archive bytes and the fresh consumer lock, then perform an offline `npm ci --omit=dev --ignore-scripts`, compile the consumer against the installed types, and run its JavaScript with type stripping disabled. Only a verified archive is copied to the checkout. These commands do not publish or upload it.
+
 ## Cases
 
 Test the standalone Redactor directly, without benchmark modules or a corpus. A negative fixture succeeds as a test only if the underlying check rejects it or Scorer reports the specified discrepancy. Architecture and structural diagnostics must include rule or contract ID, offending path and location, and remediation. Contract fixtures must accept the prescribed exports and reject missing or incompatible ones with their contract ID.
@@ -31,6 +33,10 @@ Test the standalone Redactor directly, without benchmark modules or a corpus. A 
 For the [C-01 text rules](design-docs/design.md#plain-text), check complete public and multiline PEM blocks, incomplete private keys, all GitHub prefixes and length boundaries, mixed-case padded Bearer values, quoted and truncated assignments, sensitive JSON fields, and host cookies with neighbors. Exercise `PGPASSWORD` and terminal `_token`, `_password`, and `_secret` names in both assignments and decoded fields, including whole containers. Check escaped quotes in passwords and unclosed quoted tokens. Preserve mismatched non-private PEM labels, token boundary near-misses, `Bearer of good news`, `Bearer short1`, HTTP status values under `code`, counters and status suffixes, `PGPASSWORD_FILE`, unrelated names, and invalid cookie names. Assert exact output and idempotency for the positive and clean cases. Add independently labeled cases without modifying prior benchmark fixtures; use invented `DEMO_*` payloads adapted to the required alphabets and format wrappers.
 
 For scheme/assignment collisions, check exact and compound names with missing values, enclosing quotes, multiple padding characters, whitespace-separated counters using either separator, and quoted, leading-`=` and embedded-`=` values. Assert the full masked span and unchanged neighbors, not only the presence of a mask.
+
+For `redactText` options, check literal punctuation, repeats, adjacency, self-overlap, reversed lists and overlaps with assignments, schemes and PEM. Check ordinary and serialized quotes, trailing backslashes, escaped newlines and unchanged `tokenCount`. Verify invalid limits and literals, zero, an inclusive 16,384 UTF-16 boundary with a surrogate pair, rejection one unit above it before literal access, constant error messages and uncapped defaults.
+
+For `redactJSON`, check original-key sensitivity, literal masking of keys and string values, non-disclosing collision errors and clean neighbors. Check aggregate key/string length and depth at and above the limit, including masked subtrees. Both APIs reject empty and short literals and identify over-limit inputs with `RedactionLimitError`. These option tests run in the required C-01 suite, not in place of the full default benchmark.
 
 | Rule / contract | Positive case | Negative case | Command | Expected result |
 |---|---|---|---|---|
