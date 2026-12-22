@@ -68,6 +68,22 @@ const TEXT_CASES: readonly (readonly [string, string, string])[] = [
   ['lowercase Bearer payload at minimum length', 'Bearer demodemo', 'Bearer [REDACTED]'],
   ['mixed-case scheme in assignments', `token=bEaReR\tDEMO_A; "authorization":"BEARER DEMO_B"`, `token=bEaReR\t[REDACTED]; "authorization":"BEARER [REDACTED]"`],
   ['assignment is not a padded scheme token', 'Bearer password=DEMO_P', 'Bearer password=[REDACTED]'],
+  ['compound assignment versus padded Bearer', 'Bearer session_token= DEMO_A; Bearer DEMO_TOKEN=; ok=1', 'Bearer session_token= [REDACTED]; Bearer [REDACTED]; ok=1'],
+  ['padded Bearer preserves a neighboring counter', 'Bearer DEMO_SECRET= tokenCount=2', 'Bearer [REDACTED] tokenCount=2'],
+  ['explicit assignments after Bearer keep composite values private', 'Bearer password= DEMO_A=DEMO_B; Bearer session_token= DEMO_C:DEMO_D', 'Bearer password= [REDACTED]; Bearer session_token= [REDACTED]'],
+  ['exact-name padding with no value', 'Bearer PGPASSWORD=; label=DEMO_KEEP', 'Bearer [REDACTED]; label=DEMO_KEEP'],
+  ['exact-name padding before a counter', 'Bearer PGPASSWORD= tokenCount=2', 'Bearer [REDACTED] tokenCount=2'],
+  ['compound-name padding before a colon counter', 'Bearer DEMO_TOKEN= tokenCount:2', 'Bearer [REDACTED] tokenCount:2'],
+  ['closing quote belongs to the padded token', '"Bearer DEMO_TOKEN="', '"Bearer [REDACTED]"'],
+  ['closing quotes keep serialized neighbors', '{"note":"Bearer DEMO_TOKEN=","label":"DEMO_KEEP"}', '{"note":"Bearer [REDACTED]","label":"DEMO_KEEP"}'],
+  ['escaped wrapper keeps the following field', String.raw`\"Bearer DEMO_TOKEN=\", label=DEMO_KEEP`, String.raw`\"Bearer [REDACTED]\", label=DEMO_KEEP`],
+  ['compound value with an embedded equals sign', 'Bearer session_token= DEMO_A=DEMO_B', 'Bearer session_token= [REDACTED]'],
+  ['compound value starting with equals', 'Bearer session_token==DEMO_VALUE', 'Bearer session_token=[REDACTED]'],
+  ['multiple padding characters without a value', 'Bearer session_token==; ok=1 Bearer PGPASSWORD===', 'Bearer [REDACTED]; ok=1 Bearer [REDACTED]'],
+  ['neighboring fields are processed separately', 'Bearer DEMO_TOKEN= ok=1; Bearer PGPASSWORD= password=DEMO_A', 'Bearer [REDACTED] ok=1; Bearer [REDACTED] password=[REDACTED]'],
+  ['metadata words do not match substrings in composite values', 'Bearer session_token= DEMO_ACCOUNT=DEMO_B', 'Bearer session_token= [REDACTED]'],
+  ['quoted assignments after a scheme', String.raw`Bearer session_token="DEMO_A\"B"; Bearer PGPASSWORD= 'DEMO_C'`, `Bearer session_token="[REDACTED]"; Bearer PGPASSWORD= '[REDACTED]'`],
+  ['environment and compound names', 'PGPASSWORD=DEMO_A&session_token=DEMO_B; DB_PASSWORD="DEMO_C"; service_api_secret: DEMO_D', 'PGPASSWORD=[REDACTED]&session_token=[REDACTED]; DB_PASSWORD="[REDACTED]"; service_api_secret: [REDACTED]'],
   ['multiline separator in serialized JSON', '{"password":\n "DEMO_A"}', '{"password":\n "[REDACTED]"}'],
   ['bounded key names and neighboring data', 'refresh_token=DEMO_R&device_code=DEMO_D&user_code=DEMO_U; client_secret: DEMO_C, token=DEMO_T password=DEMO_P code=DEMO_K tokenCount=1', 'refresh_token=[REDACTED]&device_code=[REDACTED]&user_code=[REDACTED]; client_secret: [REDACTED], token=[REDACTED] password=[REDACTED] code=[REDACTED] tokenCount=1'],
   ['escaped quote and backslash pairs', String.raw`"password": "DEMO_\"A\\", 'token'='DEMO_\'B' ok=1`, `"password": "[REDACTED]", 'token'='[REDACTED]' ok=1`],
@@ -97,6 +113,7 @@ const NEAR_MISSES: readonly string[] = [
   'ghp_DEMODEMODEMODEM github_pat_DEMO_DEMO_DEMO_DEMO xghp_DEMODEMODEMODEMO gho_DEMODEMODEMODEMO_ ghx_DEMODEMODEMODEMO',
   'BEARER DEMO_A; Basic demodemo; notBearer DEMO_NEXT',
   'code=100 code: 599 "code":"404" status_code=DEMO_OK errorCode=DEMO_OK passWordCount=1 token_type=DEMO_OK',
+  'PGPASSWORD_FILE=DEMO_PATH; mypassword=DEMO_KEEP; session_token_count=3; db_password_status=DEMO_OK; app_secret_length=6',
   '__Host-demo_BAD=DEMO_A; __Host-demo_a2=DEMO_B; __host-demo_session=DEMO_C; other__Host-demo_auth=DEMO_D',
   'plain DEMO_TEXT with no credentials',
 ];
@@ -118,7 +135,17 @@ describe('C-01 redactText', () => {
 });
 
 describe('C-01 redactJSON', () => {
-  test('new exact names mask whole values without broadening code or token suffixes', () => {
+  test('environment and compound fields mask whole values but preserve unrelated keys', () => {
+    checkRedaction(redactJSON, {
+      pgpassword: 'DEMO_A', SESSION_TOKEN: ['DEMO_B'], db_password: { nested: 'DEMO_C' }, service_api_secret: null,
+      otherpgpassword: 'DEMO_KEEP', session_token_count: 2, db_password_status: 'DEMO_OK', app_secret_length: 6,
+    }, {
+      pgpassword: MASK, SESSION_TOKEN: MASK, db_password: MASK, service_api_secret: MASK,
+      otherpgpassword: 'DEMO_KEEP', session_token_count: 2, db_password_status: 'DEMO_OK', app_secret_length: 6,
+    });
+  });
+
+  test('sensitive names mask whole values without broadening code or token counters', () => {
     checkRedaction(redactJSON, {
       refresh_token: ['DEMO_A'], device_code: 200, user_code: null, client_secret: { nested: 'DEMO_B' },
       password: false, TOKEN: 'DEMO_C', code: 'DEMO_D', statusCode: 'DEMO_OK', tokenCount: 1,

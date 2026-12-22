@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "mixed-compound-assignments-001",
+  "category": "mixed",
+  "input": [
+    "PGPASSWORD=DEMO_A; keep=1",
+    "session_token=DEMO_B&session_token_count=2",
+    "\"DB_PASSWORD\": \"DEMO_C\", \"ok\": true",
+    "service_api_secret='DEMO_D' next=1"
+  ],
+  "expected": [
+    "PGPASSWORD=[REDACTED]; keep=1",
+    "session_token=[REDACTED]&session_token_count=2",
+    "\"DB_PASSWORD\": \"[REDACTED]\", \"ok\": true",
+    "service_api_secret='[REDACTED]' next=1"
+  ],
+  "targets": [
+    { "id": "pgpassword", "kind": "span", "path": [0], "start": 11, "end": 17 },
+    { "id": "session", "kind": "span", "path": [1], "start": 14, "end": 20 },
+    { "id": "database", "kind": "span", "path": [2], "start": 16, "end": 22 },
+    { "id": "service", "kind": "span", "path": [3], "start": 20, "end": 26 }
+  ]
+}
