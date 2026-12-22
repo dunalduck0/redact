@@ -5,7 +5,8 @@ const MASK = '[REDACTED]';
 /** Sensitive name phrases, matched on whole words; only the listed qualifier words may follow them. */
 const PHRASES: readonly (readonly string[])[] = [['authorization'], ['private', 'key'], ['access', 'token']];
 const QUALIFIERS: ReadonlySet<string> = new Set(['header', 'pem', 'value']);
-const EXACT_NAMES = new Set(['refresh_token', 'device_code', 'user_code', 'client_secret', 'password', 'token', 'code']);
+const EXACT_NAMES = new Set(['refresh_token', 'device_code', 'user_code', 'client_secret', 'pgpassword', 'password', 'token', 'code']);
+const COMPOUND_NAME = /^[a-z][\w-]*_(?:token|password|secret)$/i;
 
 /** Words of an identifier: acronym runs, capitalized or lowercase words, and digit runs (`HTTPAuthorizationHeader` → http, authorization, header). */
 const WORD = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+/g;
@@ -16,6 +17,7 @@ const SCHEME = /(?:[Bb][Ee][Aa][Rr][Ee][Rr]\s+|[Bb]asic[ \t]+)/;
 const LEADING_SCHEME = new RegExp(`^${SCHEME.source}`);
 const UNQUOTED = new RegExp(String.raw`(?:${SCHEME.source})?(?:\[REDACTED\]|[^\s;,&"'()<>{}\[\]]+)`, 'y');
 const COOKIE_VALUE = /[^\s;,"'\\]+/y;
+const PADDING_BOUNDARY = /\s*(?:$|[;,&)>\]}])|\s+[A-Za-z][\w-]*\s*=(?=[^=])/y;
 
 const TEXT_PATTERN = new RegExp([
   String.raw`\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_\w{20,})\b`,
@@ -24,8 +26,8 @@ const TEXT_PATTERN = new RegExp([
   String.raw`(?<![\w-])(?<scheme>${SCHEME.source})(?<credential>[\w.~+/-]+=*)`,
 ].join('|'), 'g');
 
-function isSensitiveName(name: string): boolean {
-  if (EXACT_NAMES.has(name.toLowerCase())) return true;
+function isSensitiveName(name: string, allowCompound = true): boolean {
+  if (EXACT_NAMES.has(name.toLowerCase()) || (allowCompound && COMPOUND_NAME.test(name))) return true;
   const words = (name.match(WORD) ?? []).map((word) => word.toLowerCase());
   return PHRASES.some((phrase) => words.some((_word, start) =>
     phrase.every((part, offset) => words[start + offset] === part) &&
@@ -84,7 +86,10 @@ export function redactText(text: string): string {
       }
       [start, pattern.lastIndex] = span;
     } else if (scheme !== undefined) {
-      const assignment = credential.endsWith('=') && isSensitiveName(credential.slice(0, -1)) && pattern.lastIndex < source.length;
+      // A suffix alone must not turn a padded Bearer and its neighbor into an assignment.
+      PADDING_BOUNDARY.lastIndex = pattern.lastIndex;
+      const assignment = credential.endsWith('=') && pattern.lastIndex < source.length &&
+        isSensitiveName(credential.slice(0, -1), !PADDING_BOUNDARY.test(source));
       if (assignment || credential.length < 8 || (/^basic/i.test(scheme) && !/[^a-z]/.test(credential))) {
         pattern.lastIndex = match.index + 1;
         continue;

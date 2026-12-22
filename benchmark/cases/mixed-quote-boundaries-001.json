@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "mixed-quote-boundaries-001",
+  "category": "mixed",
+  "input": [
+    "password=\"DEMO_A\\\"B\"; keep=1",
+    "token=\"DEMO_C more"
+  ],
+  "expected": [
+    "password=\"[REDACTED]\"; keep=1",
+    "token=\"[REDACTED]"
+  ],
+  "targets": [
+    { "id": "escaped-password", "kind": "span", "path": [0], "start": 10, "end": 19 },
+    { "id": "unclosed-token", "kind": "span", "path": [1], "start": 7, "end": 18 }
+  ]
+}

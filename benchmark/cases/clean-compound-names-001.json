@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "clean-compound-names-001",
+  "category": "clean",
+  "input": [
+    "PGPASSWORD_FILE=DEMO_PATH; mypassword=DEMO_KEEP; session_token_count=3; db_password_status=DEMO_OK",
+    { "app_secret_length": 2, "tokenCount": 3, "status_code": 404, "session_tokens": 4, "notpgpassword": "DEMO_KEEP" }
+  ],
+  "expected": [
+    "PGPASSWORD_FILE=DEMO_PATH; mypassword=DEMO_KEEP; session_token_count=3; db_password_status=DEMO_OK",
+    { "app_secret_length": 2, "tokenCount": 3, "status_code": 404, "session_tokens": 4, "notpgpassword": "DEMO_KEEP" }
+  ],
+  "targets": []
+}

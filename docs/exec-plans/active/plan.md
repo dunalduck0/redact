@@ -1,6 +1,6 @@
 # redact execution plan
 
-Status: M-01 through M-04 completed
+Status: M-01 through M-05 completed
 
 **Approval:** The user explicitly approved implementation of the merged design on 2026-12-18. The merged specification governs M-01 through M-03; earlier local drafts are not implementation sources or acceptance evidence.
 
@@ -42,6 +42,12 @@ References: [design](../../design-docs/design.md) and [verification gate](../../
 - **Depends on:** M-03 and explicit approval of the new patterns.
 - **Work:** Extend C-01 and independently label additional C-02 cases. Preserve all earlier benchmark fixtures, contracts, gate criteria, and component boundaries. Document the detection limits and private source-only package.
 - **Done when:** Architecture and the full local gate pass against both the prior implementation and the PR base, the release history is reviewed, and the release PR passes both hosted gate jobs. No npm publication, tag, or merge.
+
+### M-05 — Cover confirmed credential-name misses
+
+- **Depends on:** M-04 and the request to address the deferred redactions locally.
+- **Work:** Extend C-01 for `PGPASSWORD` and final `_token`, `_password`, and `_secret` identifiers in assignments and decoded JSON. Add independent C-02 examples, quote regressions and clean controls without replacing earlier cases.
+- **Done when:** `node checks/architecture.ts` and `node checks/gate.ts` pass against the merged v0.1 base, including the full default benchmark. No publication.
 
 ## Progress log
 
@@ -94,3 +100,5 @@ References: [design](../../design-docs/design.md) and [verification gate](../../
 - M-04 STARTED — Confirmed the original implementation candidate `db5d446870d81b89d2e183e7a8a1f7495a940ba2` before edits. The original gate passed. The new independently authored corpus validated before implementation; the initial targeted run against the original detector failed 13 new behavior checks.
 - M-04 EVIDENCE (local, Node.js v26.13.0 on Windows) — The three release-history implementation trees are identical to the original M-01, M-02, and M-03 trees. `node checks/architecture.ts`, `node checks/gate.ts --base db5d446870d81b89d2e183e7a8a1f7495a940ba2`, and the local automated PR-equivalent `node checks/gate.ts --base eeb478b165f29111691328e1c382892c85dd1fbd` with `GITHUB_ACTIONS=true` passed (six suites, 341/341 tests). The full default `node benchmark/run.ts` retained all 14 previous cases and 21 targets unchanged and added six cases and 28 targets: coverage `49/49`, false positives `0/20` (clean `0/4`, positive `0/16`), exact output `20/20`, idempotency `20/20`. These are corpus results only, not hosted CI evidence or general detection guarantees.
 - 2026-12-22 UTC M-04 DONE — [Release PR #3](https://github.com/dunalduck0/redact/pull/3) opened against `main` after review of the outgoing history. [Hosted gate run](https://github.com/dunalduck0/redact/actions/runs/50989568018) at `d0f4f92269ffbf2ca435d28165e330dadcf5d14d` passed on Node.js v22.24.0 and v24.24.0. Both job logs confirm the full default A-04 benchmark ran and passed against the PR base above.
+- 2026-12-22 UTC M-05 STARTED — Local work requested for the deferred reports. Unmodified `f700ba5a42f6af83f2af3dbb8e8651e71eea24f1` covered `49/49` targets, with exact and idempotent output on `20/20` cases and zero false positives. Synthetic probes missed `PGPASSWORD`, `session_token`, `service_api_token`, `db_password` and `app_secret` in both APIs. Plain `password` and `token`, escaped password quotes and unterminated token quotes already passed. Before changing the detector, the expanded corpus covered `51/59` targets: the eight new assignment and field targets failed, while both new quote targets and the clean control passed.
+- 2026-12-22 UTC M-05 DONE (local, Node.js v26.13.0 on Windows) — `node checks/architecture.ts` and `node checks/gate.ts --base f700ba5a42f6af83f2af3dbb8e8651e71eea24f1` passed (six suites, 347/347 tests). The full default `node benchmark/run.ts` retained all 20 previous cases and 49 targets unchanged. Four new cases added ten targets. Coverage `59/59`, false positives `0/24` (clean `0/5`, positive `0/19`), exact output `24/24`, idempotency `24/24`. Quote parsing was unchanged. These results apply only to this local corpus.

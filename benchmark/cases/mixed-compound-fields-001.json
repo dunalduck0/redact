@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "mixed-compound-fields-001",
+  "category": "mixed",
+  "input": {
+    "PGPASSWORD": "DEMO_A",
+    "session_token": { "value": "DEMO_B" },
+    "config": { "db_password": ["DEMO_C"], "APP_SECRET": "DEMO_D", "app_secret_length": 6 }
+  },
+  "expected": {
+    "PGPASSWORD": "[REDACTED]",
+    "session_token": "[REDACTED]",
+    "config": { "db_password": "[REDACTED]", "APP_SECRET": "[REDACTED]", "app_secret_length": 6 }
+  },
+  "targets": [
+    { "id": "pgpassword", "kind": "field", "path": ["PGPASSWORD"] },
+    { "id": "session", "kind": "field", "path": ["session_token"] },
+    { "id": "database", "kind": "field", "path": ["config", "db_password"] },
+    { "id": "application", "kind": "field", "path": ["config", "APP_SECRET"] }
+  ]
+}
