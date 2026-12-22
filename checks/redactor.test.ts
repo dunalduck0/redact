@@ -135,6 +135,19 @@ describe('C-01 redactText', () => {
 });
 
 describe('C-01 redactText options', () => {
+  test('only the validated snapshot of each literal is used', () => {
+    let reads = 0;
+    const exactSecrets = ['DEMO_A'];
+    Object.defineProperty(exactSecrets, 0, { get: () => ++reads === 1 ? 'DEMO_A' : 'DEMO_B' });
+    assert.equal(redactText('DEMO_A DEMO_B', { exactSecrets }), `${MASK} DEMO_B`);
+    assert.equal(reads, 1);
+  });
+
+  test('a dense run of overlapping matches keeps adjacent independent masks', () => {
+    const text = 'DEMO_A'.repeat(10_000) + 'DEMO_B';
+    assert.equal(redactText(text, { exactSecrets: ['DEMO_ADEMO_A', 'DEMO_B'] }), `${MASK}${MASK}`);
+  });
+
   test('literal matches include punctuation, adjacent repeats, duplicates and overlaps in either order', () => {
     const input = 'DEMO_.*$DEMO_.*$ DEMO_ADEMO_ADEMO_A DEMO_X; tokenCount=2';
     const exactSecrets = ['DEMO_.*$', 'DEMO_ADEMO_A', 'DEMO_A', 'DEMO_.*$'];
@@ -234,9 +247,26 @@ describe('C-01 redactJSON', () => {
     assert.equal(redactJSON(null, { maxDepth: 0, maxInputLength: 0 }), null);
     assert.throws(() => redactJSON([null], { maxDepth: 0 }), RedactionLimitError);
     assert.throws(() => redactJSON(null, { maxDepth: -1 }), { name: 'RangeError' });
-    let nested: JsonValue = null;
-    for (let i = 0; i < 20_000; i++) nested = [nested];
+    let nested: JsonValue = 'DEMO_A';
+    for (let i = 0; i < 20_000; i++) nested = i % 2 ? [nested] : { label: nested };
     assert.throws(() => redactJSON(nested, { maxDepth: 100 }), RedactionLimitError);
+    let result = redactJSON(nested, { maxDepth: 20_000, exactSecrets: ['DEMO_A'] });
+    for (let i = 0; i < 20_000; i++) {
+      assert.ok(result !== null && typeof result === 'object');
+      result = Array.isArray(result) ? result[0] : result.label;
+    }
+    assert.equal(result, MASK);
+  });
+
+  test('preflight stops before reading children when depth or the first key already exceeds the limit', () => {
+    const unread = () => { throw new Error('unexpected child access'); };
+    const object = Object.defineProperty({}, 'DEMO_KEY', { enumerable: true, get: unread });
+    const array = Object.defineProperty([null], 0, { get: unread });
+    assert.throws(() => redactJSON(array, { maxDepth: 0 }), RedactionLimitError);
+    assert.throws(() => redactJSON(object, { maxDepth: 0 }), RedactionLimitError);
+    assert.throws(() => redactJSON(object, { maxInputLength: 0 }), RedactionLimitError);
+    const values = Object.defineProperty(['DEMO_A', null], 1, { get: unread });
+    assert.throws(() => redactJSON(values, { maxInputLength: 0 }), RedactionLimitError);
   });
 
   test('environment and compound fields mask whole values but preserve unrelated keys', () => {

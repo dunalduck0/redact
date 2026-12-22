@@ -17,7 +17,7 @@ redactText(text: string, options?: RedactTextOptions): string
 redactJSON(value: JsonValue, options?: RedactJSONOptions): JsonValue
 ```
 
-Use `redactText` for plain strings. `redactJSON` accepts an already decoded JSON value, including a root string (redacted as text, like `redactText`); it never parses serialized JSON, so a string containing JSON text is treated as plain text.
+Use `redactText` for plain strings. `redactJSON` accepts an already decoded JSON value, including a root string (redacted as text, like `redactText`); it never parses serialized JSON, so a string containing JSON text is treated as plain text. Both functions also declare unary overloads for direct callback use such as `strings.map(redactText)` and `values.map(redactJSON)`.
 
 ### Plain text
 

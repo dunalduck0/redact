@@ -1,6 +1,10 @@
 import { redactJSON, redactText, RedactionLimitError, type JsonValue, type RedactTextOptions, type RedactJSONOptions } from 'redact';
 
 const options: RedactTextOptions = { exactSecrets: ['DEMO_ADEMO_A'], maxInputLength: 16_384 };
+const strings = ['DEMO_KEEP', 'password=DEMO_A'];
+if (strings.map(redactText)[1] !== 'password=[REDACTED]' || strings.map(redactJSON)[1] !== 'password=[REDACTED]') {
+  throw new Error('Incorrect unary callback behavior');
+}
 const text: string = redactText('DEMO_ADEMO_ADEMO_A PGPASSWORD=DEMO_B; tokenCount=2', options);
 if (text !== '[REDACTED] PGPASSWORD=[REDACTED]; tokenCount=2') throw new Error('Incorrect literal or assignment');
 if (redactText('Bearer DEMO_HEADER') !== 'Bearer [REDACTED]') throw new Error('Incorrect default behavior');

@@ -14,10 +14,14 @@ export const fixtureDecoys = [
   /['"`]import\(|require\(/u.source,
 ];
 
+export function redactText(text: string): string;
+export function redactText(text: string, options?: RedactTextOptions): string;
 export function redactText(text: string, options?: RedactTextOptions): string {
   return text.replace(ASSIGNMENT, (_match, name: string) => `${name}=${MASK}`);
 }
 
+export function redactJSON(value: JsonValue): JsonValue;
+export function redactJSON(value: JsonValue, options?: RedactJSONOptions): JsonValue;
 export function redactJSON(value: JsonValue, options?: RedactJSONOptions): JsonValue {
   if (typeof value === 'string') return redactText(value);
   if (Array.isArray(value)) return value.map((item) => redactJSON(item));

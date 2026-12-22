@@ -145,22 +145,30 @@ function* textSpans(source: string): Generator<Span> {
 function validateSecrets(secrets: readonly string[] | undefined): readonly string[] {
   if (secrets === undefined) return [];
   if (!Array.isArray(secrets)) throw new TypeError('exactSecrets must be an array');
+  const unique = new Set<string>();
   for (const secret of secrets) {
     if (typeof secret !== 'string' || secret.length < 4) {
       throw new TypeError('exactSecrets must contain strings of at least 4 UTF-16 code units');
     }
+    unique.add(secret);
   }
-  return [...new Set(secrets)];
+  return [...unique];
 }
 
 function literalSpans(text: string, secrets: readonly string[]): Span[] {
-  const ends = new Map<number, number>();
+  const spans: Span[] = [];
   for (const secret of secrets) {
+    let run: Span | undefined;
     for (let i = text.indexOf(secret); i !== -1; i = text.indexOf(secret, i + 1)) {
-      ends.set(i, Math.max(ends.get(i) ?? 0, i + secret.length));
+      if (run && i < run[1]) {
+        run[1] = i + secret.length;
+      } else {
+        run = [i, i + secret.length];
+        spans.push(run);
+      }
     }
   }
-  return [...ends];
+  return spans;
 }
 
 // Preserve the detector's two PEM passes, mapping boundaries back to the input
@@ -217,6 +225,8 @@ function validateLimit(limit: number | undefined, name: string): number {
   return limit;
 }
 
+export function redactText(text: string): string;
+export function redactText(text: string, options?: RedactTextOptions): string;
 export function redactText(text: string, options?: RedactTextOptions): string {
   if (text.length > validateLimit(options?.maxInputLength, 'maxInputLength')) {
     throw new RedactionLimitError('Input exceeds maxInputLength');
@@ -229,41 +239,68 @@ function checkJSONLimits(root: JsonValue, options: RedactJSONOptions): void {
   const depth = validateLimit(options.maxDepth, 'maxDepth');
   if (length === Infinity && depth === Infinity) return;
 
-  // Preflight the original tree, even below fields that will be masked whole.
-  const stack: [JsonValue, number][] = [[root, 0]];
   let used = 0;
-  while (stack.length) {
-    const [value, level] = stack.pop()!;
-    if (level > depth) throw new RedactionLimitError('Input exceeds maxDepth');
-    if (typeof value === 'string') used += value.length;
-    else if (Array.isArray(value)) {
-      for (const item of value) stack.push([item, level + 1]);
-    } else if (value !== null && typeof value === 'object') {
-      for (const [key, item] of Object.entries(value)) {
-        used += key.length;
-        stack.push([item, level + 1]);
-      }
-    }
+  function count(text: string): void {
+    used += text.length;
     if (used > length) throw new RedactionLimitError('Input exceeds maxInputLength');
   }
-}
 
-function redactValue(value: JsonValue, secrets: readonly string[]): JsonValue {
-  if (typeof value === 'string') return redactString(value, secrets);
-  if (Array.isArray(value)) return value.map((item) => redactValue(item, secrets));
-  if (value !== null && typeof value === 'object') {
-    const keys = secrets.length ? new Set<string>() : undefined;
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => {
-      const outputKey = redactString(key, secrets, true);
-      if (keys?.has(outputKey)) throw new TypeError('Redacted JSON keys collide');
-      keys?.add(outputKey);
-      return [outputKey, isSensitiveName(key) && !isStatus(key, item) ? MASK : redactValue(item, secrets)];
-    }));
+  // Keep one iterator per ancestor rather than queueing every sibling.
+  function* children(value: JsonValue, level: number): Generator<JsonValue> {
+    if (Array.isArray(value)) {
+      if (value.length && level >= depth) throw new RedactionLimitError('Input exceeds maxDepth');
+      for (const item of value) yield item;
+    } else if (value !== null && typeof value === 'object') {
+      for (const key in value) {
+        if (!Object.hasOwn(value, key)) continue;
+        if (level >= depth) throw new RedactionLimitError('Input exceeds maxDepth');
+        count(key);
+        yield value[key];
+      }
+    }
   }
-  return value;
+
+  if (typeof root === 'string') count(root);
+  const stack = [children(root, 0)];
+  while (stack.length) {
+    const next = stack[stack.length - 1].next();
+    if (next.done) stack.pop();
+    else if (typeof next.value === 'string') count(next.value);
+    else if (next.value !== null && typeof next.value === 'object') stack.push(children(next.value, stack.length));
+  }
 }
 
+export function redactJSON(value: JsonValue): JsonValue;
+export function redactJSON(value: JsonValue, options?: RedactJSONOptions): JsonValue;
 export function redactJSON(value: JsonValue, options?: RedactJSONOptions): JsonValue {
   if (options) checkJSONLimits(value, options);
-  return redactValue(value, validateSecrets(options?.exactSecrets));
+  const secrets = validateSecrets(options?.exactSecrets);
+  const pending: (() => void)[] = [];
+  function copy(item: JsonValue): JsonValue {
+    if (typeof item === 'string') return redactString(item, secrets);
+    if (item === null || typeof item !== 'object') return item;
+    if (Array.isArray(item)) {
+      const array: JsonValue[] = [];
+      pending.push(() => {
+        for (const element of item) array.push(copy(element));
+      });
+      return array;
+    }
+    const object: Record<string, JsonValue> = {};
+    pending.push(() => {
+      for (const [key, child] of Object.entries(item)) {
+        const outputKey = redactString(key, secrets, true);
+        if (Object.hasOwn(object, outputKey)) throw new TypeError('Redacted JSON keys collide');
+        // Like Object.fromEntries, define a data property even for "__proto__".
+        Object.defineProperty(object, outputKey, {
+          value: isSensitiveName(key) && !isStatus(key, child) ? MASK : copy(child),
+          enumerable: true, writable: true, configurable: true,
+        });
+      }
+    });
+    return object;
+  }
+  const result = copy(value);
+  while (pending.length) pending.pop()!();
+  return result;
 }

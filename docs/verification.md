@@ -38,6 +38,8 @@ For `redactText` options, check literal punctuation, repeats, adjacency, self-ov
 
 For `redactJSON`, check original-key sensitivity, literal masking of keys and string values, non-disclosing collision errors and clean neighbors. Check aggregate key/string length and depth at and above the limit, including masked subtrees. Both APIs reject empty and short literals and identify over-limit inputs with `RedactionLimitError`. These option tests run in the required C-01 suite, not in place of the full default benchmark.
 
+Check single-read literal validation, dense self-overlaps and adjacent masks. Reject an over-limit container before reading unnecessary children, and reconstruct a deep tree at the inclusive depth boundary without recursion. Compile and execute both unary callbacks against the installed declarations and JavaScript.
+
 | Rule / contract | Positive case | Negative case | Command | Expected result |
 |---|---|---|---|---|
 | A-01 | Four owned component files with exactly the allowed dependency forms; comments and literals resembling imports are ignored. | Redactor imports Cases, Scorer value-imports Cases, or a component introduces an unexpected path, re-export, dynamic import, or third-party dependency. | `node checks/architecture.ts`; `node --test checks/architecture.test.ts` | Valid tree exits zero; each invalid fixture exits nonzero with `A-01`, location, and the allowed path or import form. |
