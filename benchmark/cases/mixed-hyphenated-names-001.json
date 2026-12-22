@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "mixed-hyphenated-names-001",
+  "category": "mixed",
+  "input": {
+    "log": ["session-token=DEMO_A; ok=1", "DB-PASSWORD: DEMO_B", "app-secret='DEMO_C'"],
+    "session-token": "DEMO_D",
+    "db-password": ["DEMO_E"],
+    "app-SECRET": { "value": "DEMO_F" },
+    "session-token-count": 2
+  },
+  "expected": {
+    "log": ["session-token=[REDACTED]; ok=1", "DB-PASSWORD: [REDACTED]", "app-secret='[REDACTED]'"],
+    "session-token": "[REDACTED]",
+    "db-password": "[REDACTED]",
+    "app-SECRET": "[REDACTED]",
+    "session-token-count": 2
+  },
+  "targets": [
+    { "id": "token-text", "kind": "span", "path": ["log", 0], "start": 14, "end": 20 },
+    { "id": "password-text", "kind": "span", "path": ["log", 1], "start": 13, "end": 19 },
+    { "id": "secret-text", "kind": "span", "path": ["log", 2], "start": 12, "end": 18 },
+    { "id": "token-field", "kind": "field", "path": ["session-token"] },
+    { "id": "password-field", "kind": "field", "path": ["db-password"] },
+    { "id": "secret-field", "kind": "field", "path": ["app-SECRET"] }
+  ]
+}

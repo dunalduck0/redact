@@ -21,7 +21,8 @@ const MASK = '[REDACTED]';
 const PHRASES: readonly (readonly string[])[] = [['authorization'], ['private', 'key'], ['access', 'token']];
 const QUALIFIERS: ReadonlySet<string> = new Set(['header', 'pem', 'value']);
 const EXACT_NAMES = new Set(['refresh_token', 'device_code', 'user_code', 'client_secret', 'pgpassword', 'password', 'token', 'code']);
-const COMPOUND_NAME = /^[a-z][\w-]*_(?:token|password|secret)$/i;
+const COMPOUND_NAME = /^[a-z][\w-]*[_-](?:token|password|secret)$/i;
+const SESSION_COOKIE = /^__Host-[a-z]+_(?:session|signin)$/;
 
 /** Words of an identifier: acronym runs, capitalized or lowercase words, and digit runs (`HTTPAuthorizationHeader` → http, authorization, header). */
 const WORD = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+/g;
@@ -55,6 +56,24 @@ function isStatus(name: string, value: JsonValue): boolean {
     /^[1-5]\d\d$/.test(String(value));
 }
 
+// A password can contain nested groups. A closing parenthesis outside them
+// belongs to the surrounding prose, as does sentence punctuation after a group.
+function passwordEnd(source: string, end: number): number {
+  let depth = 0;
+  for (; end < source.length; end++) {
+    const char = source[end];
+    if (/[\s;,&"'<>{}\[\]]/.test(char)) break;
+    if (char === '(') depth++;
+    if (char === ')') {
+      if (!depth) break;
+      depth--;
+    }
+  }
+  let punctuation = end;
+  while (/[.!?]/.test(source[punctuation - 1])) punctuation--;
+  return source[punctuation - 1] === ')' ? punctuation : end;
+}
+
 function assignmentSpan(source: string, offset: number, name: string | undefined): [number, number] | null {
   let start = offset;
   let end = source.length;
@@ -74,8 +93,10 @@ function assignmentSpan(source: string, offset: number, name: string | undefined
   } else {
     const pattern = name === undefined ? COOKIE_VALUE : UNQUOTED;
     pattern.lastIndex = start;
-    if (!pattern.test(source)) return null;
-    end = pattern.lastIndex;
+    end = pattern.test(source) ? pattern.lastIndex : start;
+    if (source[end] === '(' && name !== undefined && /password$/i.test(name)) {
+      end = passwordEnd(source, end);
+    }
   }
   if (name !== undefined) {
     const value = source.slice(start, end);
@@ -131,7 +152,7 @@ function* textSpans(source: string): Generator<Span> {
       const span = schemeAssignmentSpan(source, match.index, scheme, credential);
       if (span) {
         [start, pattern.lastIndex] = span;
-      } else if (credential.length < 8 || (/^basic/i.test(scheme) && !/[^a-z]/.test(credential))) {
+      } else if (!isStandaloneCredential(scheme, credential)) {
         pattern.lastIndex = match.index + 1;
         continue;
       } else {
@@ -140,6 +161,11 @@ function* textSpans(source: string): Generator<Span> {
     }
     yield [start, pattern.lastIndex];
   }
+}
+
+function isStandaloneCredential(scheme: string, credential: string): boolean {
+  if (/^basic/i.test(scheme)) return credential.length >= 8 && /[^a-z]/.test(credential);
+  return credential.length >= 8 || (credential.length === 7 && /[\w~+/-]\.[\w~+/-]/.test(credential));
 }
 
 function validateSecrets(secrets: readonly string[] | undefined): readonly string[] {
@@ -291,9 +317,10 @@ export function redactJSON(value: JsonValue, options?: RedactJSONOptions): JsonV
       for (const [key, child] of Object.entries(item)) {
         const outputKey = redactString(key, secrets, true);
         if (Object.hasOwn(object, outputKey)) throw new TypeError('Redacted JSON keys collide');
+        const sensitive = SESSION_COOKIE.test(key) || (isSensitiveName(key) && !isStatus(key, child));
         // Like Object.fromEntries, define a data property even for "__proto__".
         Object.defineProperty(object, outputKey, {
-          value: isSensitiveName(key) && !isStatus(key, child) ? MASK : copy(child),
+          value: sensitive ? MASK : copy(child),
           enumerable: true, writable: true, configurable: true,
         });
       }
